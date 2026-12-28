@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Collaborative Data Workspace — 60-30-10 Design Tokens
+   60% Main: Mint (#E8F8EE / #DEF5EB / #FFFFFF)
+   30% Secondary: Purple (#4C2A89)
+   10% Accent: Mango (#FFA62B / RGB 255, 166, 43)
+   Semantic colors are reserved strictly for status badges & alerts.
+   ========================================================================== */
+
+@theme inline {
+  --color-mint-canvas: #e8f8ee;
+  --color-mint-subtle: #def5eb;
+  --color-mint-soft: #f2fbf6;
+  --color-mint-border: #cfe8dc;
+  --color-mint-border-strong: #9bbfae;
+
+  --color-purple: #4c2a89;
+  --color-purple-hover: #3b1f6d;
+  --color-purple-active: #2f1759;
+  --color-purple-soft: #f3eefc;
+  --color-purple-border: #d9cdf2;
+
+  --color-mango: #ffa62b;
+  --color-mango-hover: #f29618;
+  --color-mango-soft: #fff4e0;
+  --color-mango-border: #f8d49c;
+  --color-mango-ink: #1e1b4b;
+
+  --color-ink: #1e1b4b;
+  --color-ink-body: #334155;
+  --color-ink-secondary: #52606d;
+  --color-ink-muted: #64748b;
+
+  --font-sans: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #e8f8ee;
+    color: #1e1b4b;
+    overflow-x: hidden;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2.5px solid #4c2a89;
+    outline-offset: 2px;
+  }
+}
+
+/* Guaranteed non-overlapping custom select chevron */
+.cdw-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234C2A89' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 16px 16px;
+}
+
+/* ==========================================================================
+   Microinteractions & Subtle Motion
+   ========================================================================== */
+@keyframes cdw-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cdw-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cdw-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes cdw-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes cdw-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-4px);
+  }
+  40%, 80% {
+    transform: translateX(4px);
+  }
+}
+
+.animate-fade-up {
+  animation: cdw-fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: cdw-modal-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-toast-in {
+  animation: cdw-toast-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-toast-progress {
+  transform-origin: left center;
+  animation: cdw-toast-progress 3.6s linear forwards;
+}
+
+.animate-shake {
+  animation: cdw-shake 0.32s ease-in-out both;
+}
+
+.cdw-card-interactive {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.cdw-card-interactive::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, #4c2a89 0%, #7c3aed 55%, #ffa62b 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.cdw-card-interactive:hover {
+  transform: translateY(-4px);
+  border-color: #c4b0ec;
+  box-shadow: 0 16px 32px -12px rgba(76, 42, 137, 0.22), 0 4px 10px -4px rgba(30, 27, 75, 0.08);
+}
+
+.cdw-card-interactive:hover::before {
+  transform: scaleX(1);
+}
+
+.cdw-card-interactive:active {
+  transform: translateY(-1px) scale(0.992);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-modal-in,
+  .animate-toast-in,
+  .animate-toast-progress,
+  .animate-shake {
+    animation: none !important;
+  }
+  .cdw-card-interactive:hover,
+  .cdw-card-interactive:active {
+    transform: none;
+  }
+  .cdw-card-interactive::before {
+    transition: none;
+  }
+}

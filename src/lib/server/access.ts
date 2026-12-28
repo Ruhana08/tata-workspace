@@ -1,0 +1,129 @@
+import { NextResponse } from "next/server";
+import type { AuthUser, Role, Visibility } from "@/lib/types";
+import { getDb, newId, nowIso } from "./db";
+
+export interface ProjectAccess {
+  id: string;
+  name: string;
+  description: string;
+  ownerId: string;
+  visibility: Visibility;
+  role: Role | null;
+  canRead: boolean;
+  canEditData: boolean;
+  canManage: boolean;
+}
+
+/**
+ * Authoritative server-side RBAC check.
+ * IMPORTANT: Platform Owners do NOT automatically get access to Private/Restricted projects!
+ */
+export function resolveProjectAccess(user: AuthUser, projectId: string): ProjectAccess | null {
+  const db = getDb();
+  const project = db
+    .prepare("SELECT id, name, description, owner_id, visibility FROM projects WHERE id = ?")
+    .get(projectId) as
+    | { id: string; name: string; description: string; owner_id: string; visibility: Visibility }
+    | undefined;
+
+  if (!project) return null;
+
+  let role: Role | null = null;
+  if (project.owner_id === user.id) {
+    role = "Owner";
+  } else {
+    const member = db
+      .prepare(
+        "SELECT role FROM project_members WHERE project_id = ? AND (user_id = ? OR LOWER(invited_email) = LOWER(?)) LIMIT 1"
+      )
+      .get(projectId, user.id, user.email) as { role: Role } | undefined;
+    if (member) role = member.role;
+  }
+
+  const canRead = role !== null || project.visibility === "Public";
+  const effectiveRole: Role | null = role ?? (project.visibility === "Public" ? "Viewer" : null);
+  const canEditData = effectiveRole === "Owner" || effectiveRole === "Editor";
+  const canManage = effectiveRole === "Owner";
+
+  return {
+    id: project.id,
+    name: project.name,
+    description: project.description,
+    ownerId: project.owner_id,
+    visibility: project.visibility,
+    role: effectiveRole,
+    canRead,
+    canEditData,
+    canManage,
+  };
+}
+
+export function resolveSubprojectAccess(user: AuthUser, subprojectId: string) {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT id, project_id, name FROM subprojects WHERE id = ?")
+    .get(subprojectId) as { id: string; project_id: string; name: string } | undefined;
+  if (!row) return null;
+  const access = resolveProjectAccess(user, row.project_id);
+  if (!access) return null;
+  return { subproject: row, access };
+}
+
+export function resolveTableAccess(user: AuthUser, tableId: string) {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT t.id, t.subproject_id, t.name, s.project_id
+       FROM custom_tables t
+       JOIN subprojects s ON s.id = t.subproject_id
+       WHERE t.id = ?`
+    )
+    .get(tableId) as { id: string; subproject_id: string; name: string; project_id: string } | undefined;
+  if (!row) return null;
+  const access = resolveProjectAccess(user, row.project_id);
+  if (!access) return null;
+  return { table: row, access };
+}
+
+export function denyResponse(message = "Anda tidak memiliki izin untuk mengakses resource ini.") {
+  return NextResponse.json({ error: message }, { status: 403 });
+}
+
+export function notFoundResponse(message = "Data tidak ditemukan.") {
+  return NextResponse.json({ error: message }, { status: 404 });
+}
+
+export function logActivity(params: {
+  projectId: string;
+  subprojectId?: string | null;
+  actor: AuthUser;
+  action: "Create" | "Update" | "Delete" | "Import" | "Export" | "Config";
+  entityType: string;
+  entityLabel: string;
+  beforeData?: Record<string, unknown> | null;
+  afterData?: Record<string, unknown> | null;
+}): void {
+  const db = getDb();
+  const ts = nowIso();
+  db.prepare(
+    `INSERT INTO activity_logs (id, project_id, subproject_id, actor_id, actor_name, action, entity_type, entity_label, before_json, after_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    newId("log"),
+    params.projectId,
+    params.subprojectId ?? null,
+    params.actor.id,
+    params.actor.fullName,
+    params.action,
+    params.entityType,
+    params.entityLabel,
+    params.beforeData ? JSON.stringify(params.beforeData) : null,
+    params.afterData ? JSON.stringify(params.afterData) : null,
+    ts
+  );
+
+  db.prepare("UPDATE projects SET updated_at = ? WHERE id = ?").run(ts, params.projectId);
+  if (params.subprojectId) {
+    db.prepare("UPDATE subprojects SET updated_at = ? WHERE id = ?").run(ts, params.subprojectId);
+  }
+}

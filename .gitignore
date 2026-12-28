@@ -1,0 +1,28 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# local database & uploads
+/data/*.sqlite
+/data/*.sqlite-wal
+/data/*.sqlite-shm
+/data/
+
+# env files (NEVER commit secrets!)
+.env
+.env.local
+.env.*.local
+
+# misc
+.DS_Store
+*.pem
+*.log
+tsconfig.tsbuildinfo
