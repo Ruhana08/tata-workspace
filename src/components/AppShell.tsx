@@ -141,47 +141,64 @@ export function AppShell({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-mint-canvas">
+    <div className="cdw-dot-bg flex min-h-screen flex-col">
       {/* ================================================================
-          DESKTOP & TABLET (md+): Sticky Top Horizontal Navbar
-          MOBILE (<md): Compact Top Header with Hamburger -> Sidebar Popup
+          DESKTOP & TABLET (md+): Floating 3-Island Glass Pill Navbar
+          MOBILE (<md): Single Floating Glass Pill Header -> Sidebar Popup
           ================================================================ */}
-      <header className="sticky top-0 z-30 border-b border-mint-border bg-white/95 backdrop-blur-md shadow-[0_2px_14px_-8px_rgba(30,27,75,0.12)]">
-        <div className="mx-auto flex h-[64px] w-full max-w-[1320px] items-center justify-between gap-3 px-4 md:px-7">
-          {/* Left: Mobile hamburger + Brand */}
-          <div className="flex min-w-0 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Buka menu navigasi"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-mint-border bg-white text-purple transition-all duration-150 hover:border-purple-border hover:bg-purple-soft active:scale-95 md:hidden"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+      <header className="pointer-events-none sticky top-0 z-30 px-4 pt-3 md:px-7 md:pt-4">
+        {/* Mobile floating glass pill bar */}
+        <div className="pointer-events-auto flex h-[56px] w-full items-center justify-between gap-2 rounded-full border border-white/80 bg-white/78 px-2 shadow-[0_10px_28px_-12px_rgba(30,27,75,0.22)] ring-1 ring-mint-border/70 backdrop-blur-xl md:hidden">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Buka menu navigasi"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-soft/80 text-purple transition-all duration-150 hover:bg-purple-soft active:scale-95"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
 
+          <Link
+            href={mode === "owner" ? "/owner" : "/dashboard"}
+            className="inline-flex items-center transition-transform duration-150 active:scale-[0.98]"
+          >
+            <TataLogo compact />
+          </Link>
+
+          <Link
+            href="/profile"
+            aria-label="Pengaturan Profil"
+            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple text-xs font-bold text-white ring-2 ring-white transition active:scale-95"
+          >
+            {user?.avatarUrl ? (
+              <img src={user.avatarUrl} alt={user.fullName} className="h-full w-full object-cover" />
+            ) : (
+              getInitials(user?.fullName ?? "U")
+            )}
+          </Link>
+        </div>
+
+        {/* Desktop & Tablet floating 3-island glass pill navbar */}
+        <div className="mx-auto hidden w-full max-w-[1320px] items-center justify-between gap-3 md:flex">
+          {/* Island 1: Brand */}
+          <div className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-white/80 bg-white/78 px-4 py-2 shadow-[0_10px_28px_-12px_rgba(30,27,75,0.2)] ring-1 ring-mint-border/70 backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_14px_32px_-12px_rgba(76,42,137,0.22)]">
             <Link
               href={mode === "owner" ? "/owner" : "/dashboard"}
               className="inline-flex items-center transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
             >
-              <span className="md:hidden">
-                <TataLogo compact />
-              </span>
-              <span className="hidden md:inline-flex">
-                <TataLogo />
-              </span>
+              <TataLogo compact />
             </Link>
-
             {mode === "owner" && (
-              <span className="hidden rounded-full border border-purple-border bg-purple-soft px-2.5 py-0.5 text-[10.5px] font-bold text-purple lg:inline-flex">
+              <span className="rounded-full bg-purple-soft px-2.5 py-0.5 text-[10.5px] font-bold text-purple">
                 Admin
               </span>
             )}
           </div>
 
-          {/* Center: Horizontal Nav Pills (Tablet & Desktop only) */}
+          {/* Island 2: Center Segmented Navigation */}
           <nav
-            className="hidden items-center gap-1 rounded-2xl border border-mint-border bg-mint-soft p-1 md:flex"
             aria-label="Navigasi utama"
+            className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/78 p-1.5 shadow-[0_10px_28px_-12px_rgba(30,27,75,0.2)] ring-1 ring-mint-border/70 backdrop-blur-xl"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -190,51 +207,46 @@ export function AppShell({
                   key={item.href + item.label}
                   href={item.href}
                   className={cn(
-                    "group relative inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] whitespace-nowrap transition-all duration-150 active:scale-[0.97]",
+                    "group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] whitespace-nowrap transition-all duration-150 active:scale-[0.96]",
                     item.active
-                      ? "bg-white font-bold text-purple shadow-xs ring-1 ring-purple-border"
-                      : "font-medium text-ink-body hover:bg-white/80 hover:text-purple"
+                      ? "bg-purple font-bold text-white shadow-[0_6px_16px_-6px_rgba(76,42,137,0.55)]"
+                      : "font-medium text-ink-body hover:bg-purple-soft/80 hover:text-purple"
                   )}
                 >
                   <Icon
                     className={cn(
                       "h-4 w-4 shrink-0 transition-transform duration-150",
-                      item.active ? "text-purple" : "text-ink-muted group-hover:scale-110 group-hover:text-purple"
+                      item.active ? "text-mango" : "text-ink-muted group-hover:scale-110 group-hover:text-purple"
                     )}
                   />
                   <span>{item.label}</span>
-                  {item.active && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-mango" aria-hidden="true" />
-                  )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right: Admin shortcut + Profile + Logout */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Island 3: Profile & Quick Actions */}
+          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/78 p-1.5 shadow-[0_10px_28px_-12px_rgba(30,27,75,0.2)] ring-1 ring-mint-border/70 backdrop-blur-xl">
             {user?.isPlatformOwner && mode !== "owner" && (
               <Link
                 href="/owner"
                 title="Buka Dashboard Platform Owner"
-                className="hidden items-center gap-1.5 rounded-xl border border-purple-border bg-purple-soft px-2.5 py-2 text-xs font-bold text-purple transition hover:bg-purple hover:text-white lg:inline-flex"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-purple-soft/90 px-3 text-xs font-bold text-purple transition hover:bg-purple hover:text-white active:scale-95"
               >
                 <Shield className="h-3.5 w-3.5" />
-                Owner
+                <span className="hidden lg:inline">Owner</span>
               </Link>
             )}
 
             <Link
               href="/profile"
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border p-1 pr-1 transition-all duration-150 hover:border-purple-border hover:bg-purple-soft active:scale-95 md:pr-3",
-                pathname === "/profile"
-                  ? "border-purple-border bg-purple-soft"
-                  : "border-mint-border bg-white"
-              )}
               title="Pengaturan Profil"
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full p-0.5 pr-3 transition-all duration-150 hover:bg-purple-soft/80 active:scale-95",
+                pathname === "/profile" && "bg-purple-soft"
+              )}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple text-[11px] font-bold text-white ring-1 ring-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple text-[11px] font-bold text-white ring-2 ring-white">
                 {user?.avatarUrl ? (
                   <img
                     src={user.avatarUrl}
@@ -245,10 +257,12 @@ export function AppShell({
                   getInitials(user?.fullName ?? "U")
                 )}
               </span>
-              <span className="hidden max-w-[110px] truncate text-xs font-bold text-ink md:inline">
+              <span className="max-w-[110px] truncate text-xs font-bold text-ink">
                 {firstName}
               </span>
             </Link>
+
+            <span className="h-5 w-px bg-mint-border/90" aria-hidden="true" />
 
             <button
               type="button"
@@ -256,7 +270,7 @@ export function AppShell({
               disabled={loggingOut}
               title="Keluar dari akun"
               aria-label="Keluar dari akun"
-              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-mint-border bg-white text-ink-secondary transition-all duration-150 hover:border-red-200 hover:bg-red-50 hover:text-red-700 active:scale-95 disabled:opacity-50 md:inline-flex"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-all duration-150 hover:bg-red-50 hover:text-red-700 active:scale-95 disabled:opacity-50"
             >
               <LogOut className="h-4 w-4" />
             </button>

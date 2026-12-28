@@ -7,7 +7,7 @@ import { Button, Card } from "@/components/ui";
 
 export default function AccessDeniedPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-mint-canvas p-5">
+    <div className="cdw-dot-bg flex min-h-screen items-center justify-center p-5">
       <Card className="flex max-w-md flex-col items-center gap-4 p-8 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-100 text-red-700">
           <ShieldAlert className="h-7 w-7" />

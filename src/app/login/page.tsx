@@ -39,6 +39,33 @@ function LoginFormContent() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
 
+  // Subtle 3D tilt card state (pauses while typing or on touch devices)
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+  const [isTyping, setIsTyping] = useState(false);
+
+  const resetTilt = () => setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+
+  const handleCardMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isTyping || typeof window === "undefined") return;
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !window.matchMedia("(pointer: fine)").matches
+    ) {
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width; // 0..1
+    const y = (e.clientY - rect.top) / rect.height; // 0..1
+    const maxDeg = 4.5;
+    setTilt({
+      rx: (0.5 - y) * maxDeg * 2,
+      ry: (x - 0.5) * maxDeg * 2,
+      gx: x * 100,
+      gy: y * 100,
+      active: true,
+    });
+  };
+
   useEffect(() => {
     const code = searchParams.get("error");
     if (code && OAUTH_ERRORS[code]) {
@@ -165,7 +192,38 @@ function LoginFormContent() {
           <TataLogo compact />
         </div>
 
-        <div className="animate-fade-up relative z-10 w-full max-w-[400px] rounded-[28px] border border-white/30 bg-white/14 p-7 text-white shadow-[0_24px_64px_-16px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:p-8">
+        <div className="animate-fade-up relative z-10 w-full max-w-[400px] [perspective:1100px]">
+          <div
+            onMouseMove={handleCardMove}
+            onMouseLeave={resetTilt}
+            onFocusCapture={() => {
+              setIsTyping(true);
+              resetTilt();
+            }}
+            onBlurCapture={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setIsTyping(false);
+              }
+            }}
+            style={{
+              transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
+              transition: tilt.active
+                ? "transform 110ms ease-out"
+                : "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+              transformStyle: "preserve-3d",
+            }}
+            className="relative overflow-hidden rounded-[28px] border border-white/30 bg-white/14 p-7 text-white shadow-[0_24px_64px_-16px_rgba(0,0,0,0.55)] backdrop-blur-2xl will-change-transform sm:p-8"
+          >
+            {/* Soft cursor-following glass glare */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+              style={{
+                opacity: tilt.active ? 1 : 0,
+                background: `radial-gradient(360px circle at ${tilt.gx}% ${tilt.gy}%, rgba(255,255,255,0.22), transparent 55%)`,
+              }}
+            />
+            <div className="relative z-10">
             {/* Subtle Glass Mode Switcher */}
             <div className="mb-6 flex gap-1 rounded-full border border-white/20 bg-black/20 p-1">
               <button
@@ -340,7 +398,9 @@ function LoginFormContent() {
                   : "Akun baru otomatis aktif saat login pertama."}
               </p>
             </div>
+            </div>
           </div>
+        </div>
 
         <p className="relative z-10 mt-5 text-center text-[11.5px] text-white/75 lg:hidden">
           Data beres, kerja bareng. <span className="font-bold text-mango">Satset.</span>
