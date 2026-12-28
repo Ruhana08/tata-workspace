@@ -14,6 +14,8 @@ import {
   ChevronDown,
   Wallet,
   Sparkles,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { apiFetch, formatCurrency } from "@/lib/format";
 import type {
@@ -121,6 +123,9 @@ export function SubprojectRekapTab({
 
   // Mobile expandable cards
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+
+  // Compact vs Detailed Rekap table toggle (default: clean 4-column summary)
+  const [showRekapDetail, setShowRekapDetail] = useState(false);
 
   // Order Add / Edit modal (captures Harga Awal & Harga Reseller!)
   const [orderModal, setOrderModal] = useState<{ mode: "add" | "edit"; order?: OrderItemDTO } | null>(null);
@@ -691,14 +696,39 @@ export function SubprojectRekapTab({
 
       {/* 1. TABEL REKAP PENJUMLAHAN MENU & KEUNTUNGAN (Sumber Export!) */}
       <Card className="overflow-hidden p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-mint-border px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-mint-border px-5 py-3.5">
           <div>
             <h2 className="text-base font-bold text-ink">Rekap Penjumlahan Menu &amp; Keuntungan</h2>
             <p className="text-xs text-ink-secondary">
               Otomatis dihitung dari daftar pesanan di bawah — tabel ini yang diekspor ke XLSX/CSV.
             </p>
           </div>
-          <Badge tone="purple">{menuRekap.length} jenis menu</Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="purple">{menuRekap.length} jenis menu</Badge>
+            {menuRekap.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowRekapDetail((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                  showRekapDetail
+                    ? "border-purple bg-purple text-white"
+                    : "border-purple-border bg-white text-purple hover:bg-purple-soft"
+                }`}
+              >
+                {showRekapDetail ? (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5" />
+                    Ringkas
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5" />
+                    Lihat Detail
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         {menuRekap.length === 0 ? (
@@ -711,61 +741,124 @@ export function SubprojectRekapTab({
               <thead>
                 <tr className="border-b border-mint-border bg-mint-soft text-xs font-bold text-ink-secondary">
                   <th className="px-4 py-3">Menu</th>
-                  <th className="px-4 py-3">Varian / Isi</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">Total Qty</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">Harga Awal</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">Harga Reseller</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">Total Modal</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">Total Omzet</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">Keuntungan</th>
+                  {showRekapDetail && (
+                    <>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Harga Awal</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Harga Reseller</th>
+                    </>
+                  )}
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Untung / pcs</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Jumlah</th>
+                  {showRekapDetail && (
+                    <>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Total Modal</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Total Omzet</th>
+                    </>
+                  )}
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Total Untung</th>
                 </tr>
               </thead>
               <tbody>
-                {menuRekap.map((r) => (
-                  <tr key={r.menuKey} className="border-b border-mint-border hover:bg-mint-soft/50">
-                    <td className="px-4 py-3 font-bold text-ink whitespace-nowrap">
-                      {r.menuName}
-                      <span className="ml-2 text-[10.5px] font-medium text-ink-muted">
-                        ({r.menuType === "bundle" ? "Bundle" : r.menuType === "product" ? "Produk" : "Custom"})
-                      </span>
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={() => selectSameMenuRows(r.menuName, r.variantName)}
-                          className="ml-2 text-[10.5px] font-semibold text-purple hover:underline"
-                          title="Centang semua pesanan dengan menu ini untuk dicocokkan sekaligus"
-                        >
-                          Pilih {r.orderCount} baris
-                        </button>
+                {menuRekap.map((r) => {
+                  const unitProfit = r.avgUnitPrice - r.avgUnitCost;
+                  return (
+                    <tr key={r.menuKey} className="border-b border-mint-border transition hover:bg-mint-soft/50">
+                      <td className="px-4 py-3 align-top">
+                        <div className="font-bold text-ink leading-snug">
+                          {r.menuName}
+                          {r.menuType === "bundle" && (
+                            <span className="ml-1.5 rounded bg-purple-soft px-1.5 py-0.5 text-[10px] font-semibold text-purple">
+                              Bundle
+                            </span>
+                          )}
+                          {r.menuType === "custom" && (
+                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-secondary">
+                              Custom
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-muted">
+                          {r.variantName && <span className="text-ink-secondary">{r.variantName} ·</span>}
+                          <span>{r.orderCount} order</span>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => selectSameMenuRows(r.menuName, r.variantName)}
+                              className="font-semibold text-purple hover:underline"
+                              title="Centang semua pesanan dengan menu ini untuk dicocokkan sekaligus"
+                            >
+                              Pilih {r.orderCount}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      {showRekapDetail && (
+                        <>
+                          <td className="px-4 py-3 text-right whitespace-nowrap text-ink-secondary">
+                            {formatCurrency(r.avgUnitCost)}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap font-semibold text-purple">
+                            {formatCurrency(r.avgUnitPrice)}
+                          </td>
+                        </>
                       )}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-ink-secondary">{r.variantName || "—"}</td>
-                    <td className="px-4 py-3 text-right font-bold text-ink whitespace-nowrap">
-                      {r.totalQty} <span className="text-[11px] font-normal text-ink-muted">({r.orderCount} order)</span>
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">{formatCurrency(r.avgUnitCost)}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap text-purple font-semibold">{formatCurrency(r.avgUnitPrice)}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">{formatCurrency(r.totalCost)}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap font-semibold text-purple">{formatCurrency(r.totalRevenue)}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap font-extrabold text-green-700">
-                      +{formatCurrency(r.totalProfit)}
-                    </td>
-                  </tr>
-                ))}
+                      <td
+                        className={`px-4 py-3 text-right whitespace-nowrap font-semibold ${
+                          unitProfit >= 0 ? "text-ink" : "text-red-700"
+                        }`}
+                      >
+                        {unitProfit >= 0 ? "+" : ""}
+                        {formatCurrency(unitProfit)}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap font-bold text-ink">
+                        {r.totalQty}
+                      </td>
+                      {showRekapDetail && (
+                        <>
+                          <td className="px-4 py-3 text-right whitespace-nowrap text-ink-secondary">
+                            {formatCurrency(r.totalCost)}
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap font-semibold text-purple">
+                            {formatCurrency(r.totalRevenue)}
+                          </td>
+                        </>
+                      )}
+                      <td
+                        className={`px-4 py-3 text-right whitespace-nowrap font-extrabold ${
+                          r.totalProfit >= 0 ? "text-green-700" : "text-red-700"
+                        }`}
+                      >
+                        {r.totalProfit >= 0 ? "+" : ""}
+                        {formatCurrency(r.totalProfit)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-purple-border bg-purple-soft/60 font-extrabold text-ink">
-                  <td colSpan={2} className="px-4 py-3 text-purple">
-                    TOTAL KESELURUHAN
+                  <td colSpan={showRekapDetail ? 3 : 1} className="px-4 py-3 text-purple">
+                    TOTAL
                   </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">{totals.totalQty}</td>
-                  <td colSpan={2} className="px-4 py-3 text-right text-xs font-medium text-ink-secondary">
+                  <td className="px-4 py-3 text-right text-xs font-semibold text-ink-secondary whitespace-nowrap">
                     Margin {marginPct}%
                   </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">{formatCurrency(totals.totalCost)}</td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap text-purple">{formatCurrency(totals.totalRevenue)}</td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap text-green-800">
-                    +{formatCurrency(totals.totalProfit)}
+                  <td className="px-4 py-3 text-right whitespace-nowrap">{totals.totalQty}</td>
+                  {showRekapDetail && (
+                    <>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">{formatCurrency(totals.totalCost)}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap text-purple">
+                        {formatCurrency(totals.totalRevenue)}
+                      </td>
+                    </>
+                  )}
+                  <td
+                    className={`px-4 py-3 text-right whitespace-nowrap ${
+                      totals.totalProfit >= 0 ? "text-green-800" : "text-red-700"
+                    }`}
+                  >
+                    {totals.totalProfit >= 0 ? "+" : ""}
+                    {formatCurrency(totals.totalProfit)}
                   </td>
                 </tr>
               </tfoot>
