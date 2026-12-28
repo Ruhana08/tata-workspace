@@ -179,7 +179,7 @@ export function AppShell({
         </div>
 
         {/* Desktop & Tablet floating 3-island glass pill navbar */}
-        <div className="mx-auto hidden w-full max-w-[1320px] items-center justify-between gap-3 md:flex">
+        <div className="mx-auto hidden w-full max-w-[1280px] items-center justify-between gap-3 md:flex">
           {/* Island 1: Brand */}
           <div className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-white/80 bg-white/78 px-4 py-2 shadow-[0_10px_28px_-12px_rgba(30,27,75,0.2)] ring-1 ring-mint-border/70 backdrop-blur-xl transition-shadow duration-200 hover:shadow-[0_14px_32px_-12px_rgba(76,42,137,0.22)]">
             <Link
@@ -401,7 +401,7 @@ export function AppShell({
       {/* ================================================================
           MAIN CONTENT AREA (Full-width centered container on Tablet & Desktop)
           ================================================================ */}
-      <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-5 px-4 pt-5 pb-12 md:gap-6 md:px-7 md:pt-7">
+      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-4 px-4 pt-4 pb-10 md:gap-5 md:px-6 md:pt-5">
         {/* Page Title & Action Strip */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -409,20 +409,20 @@ export function AppShell({
               <Link
                 href={backHref}
                 aria-label="Kembali"
-                className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-mint-border bg-white text-purple shadow-2xs transition-all duration-150 hover:-translate-x-0.5 hover:border-purple-border hover:bg-purple-soft active:scale-95"
+                className="mt-0.5 inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl border border-mint-border bg-white text-purple shadow-2xs transition-all duration-150 hover:-translate-x-0.5 hover:border-purple-border hover:bg-purple-soft active:scale-95"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[20px] font-extrabold leading-tight tracking-tight text-purple md:text-[24px]">
+                <h1 className="text-[19px] font-extrabold leading-tight tracking-tight text-purple md:text-[22px]">
                   {title}
                 </h1>
                 {badge}
               </div>
               {subtitle && (
-                <p className="mt-0.5 text-[13px] text-ink-secondary md:text-[13.5px]">{subtitle}</p>
+                <p className="mt-0.5 text-[12.5px] text-ink-secondary md:text-[13px]">{subtitle}</p>
               )}
             </div>
           </div>

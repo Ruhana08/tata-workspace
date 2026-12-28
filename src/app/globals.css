@@ -37,6 +37,17 @@
 }
 
 @layer base {
+  html {
+    font-size: 16px;
+  }
+
+  /* Subtle SaaS density on tablet/desktop so 100% zoom feels crisp on Windows laptops (125% scaling) */
+  @media (min-width: 768px) {
+    html {
+      font-size: 15px;
+    }
+  }
+
   html,
   body {
     background-color: #e8f8ee;

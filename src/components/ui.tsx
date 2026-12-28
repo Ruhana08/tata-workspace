@@ -34,10 +34,10 @@ export function Button({
     dangerOutline: "bg-white border border-red-200 text-red-800 hover:bg-red-50 hover:border-red-300",
   };
   const sizes = {
-    sm: "min-h-[34px] px-3 text-xs rounded-lg gap-1.5",
-    md: "min-h-[40px] px-4 text-[13.5px] rounded-[10px] gap-2",
-    lg: "min-h-[46px] px-5 text-sm rounded-[11px] gap-2",
-    icon: "h-9 w-9 p-0 rounded-[10px]",
+    sm: "min-h-[32px] px-2.5 text-xs rounded-lg gap-1.5",
+    md: "min-h-[36px] px-3.5 text-[13px] rounded-[10px] gap-1.5",
+    lg: "min-h-[42px] px-4.5 text-[13.5px] rounded-[10px] gap-2",
+    icon: "h-8.5 w-8.5 p-0 rounded-[9px]",
   };
 
   return (
@@ -112,7 +112,7 @@ export function Input({ className, hasError, ...props }: React.InputHTMLAttribut
       aria-invalid={hasError || undefined}
       {...props}
       className={cn(
-        "w-full min-h-[42px] rounded-[10px] border bg-white px-3.5 py-2 text-[13.5px] text-ink placeholder:text-slate-400 transition-all duration-150",
+        "w-full min-h-[38px] rounded-[9px] border bg-white px-3 py-1.5 text-[13px] text-ink placeholder:text-slate-400 transition-all duration-150",
         hasError
           ? "border-red-500 bg-red-50/40 focus:border-red-600 focus:outline-none focus:ring-3 focus:ring-red-200/70"
           : "border-mint-border hover:border-mint-border-strong focus:border-purple focus:outline-none focus:ring-3 focus:ring-purple/15",
@@ -128,7 +128,7 @@ export function Textarea({ className, hasError, ...props }: React.TextareaHTMLAt
       aria-invalid={hasError || undefined}
       {...props}
       className={cn(
-        "w-full min-h-[96px] rounded-[10px] border bg-white px-3.5 py-2.5 text-[13.5px] text-ink placeholder:text-slate-400 transition-all duration-150 resize-y",
+        "w-full min-h-[84px] rounded-[9px] border bg-white px-3 py-2 text-[13px] text-ink placeholder:text-slate-400 transition-all duration-150 resize-y",
         hasError
           ? "border-red-500 bg-red-50/40 focus:border-red-600 focus:outline-none focus:ring-3 focus:ring-red-200/70"
           : "border-mint-border hover:border-mint-border-strong focus:border-purple focus:outline-none focus:ring-3 focus:ring-purple/15",
@@ -144,7 +144,7 @@ export function Select({ className, hasError, ...props }: React.SelectHTMLAttrib
       aria-invalid={hasError || undefined}
       {...props}
       className={cn(
-        "cdw-select min-h-[42px] rounded-[10px] border bg-white pl-3.5 py-2 text-[13.5px] text-ink transition-all duration-150 cursor-pointer",
+        "cdw-select min-h-[38px] rounded-[9px] border bg-white pl-3 py-1.5 text-[13px] text-ink transition-all duration-150 cursor-pointer",
         hasError
           ? "border-red-500 bg-red-50/40 focus:border-red-600 focus:outline-none focus:ring-3 focus:ring-red-200/70"
           : "border-mint-border hover:border-mint-border-strong focus:border-purple focus:outline-none focus:ring-3 focus:ring-purple/15",
@@ -164,7 +164,7 @@ export function Card({
     <div
       {...props}
       className={cn(
-        "rounded-2xl border border-mint-border bg-white p-5 shadow-xs min-w-0",
+        "rounded-2xl border border-mint-border bg-white p-4 shadow-xs min-w-0",
         interactive && "cdw-card-interactive cursor-pointer",
         className
       )}
