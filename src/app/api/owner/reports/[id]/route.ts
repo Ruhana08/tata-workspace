@@ -18,7 +18,7 @@ export async function PATCH(
   if (!parsed.success) return NextResponse.json({ error: "Status tidak valid." }, { status: 400 });
 
   const db = getDb();
-  db.prepare("UPDATE support_reports SET status = ?, updated_at = ? WHERE id = ?").run(
+  await db.prepare("UPDATE support_reports SET status = ?, updated_at = ? WHERE id = ?").run(
     parsed.data.status,
     nowIso(),
     id

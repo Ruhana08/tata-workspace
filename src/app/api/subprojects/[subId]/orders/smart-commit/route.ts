@@ -35,7 +35,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canEditData) return denyResponse("Role Viewer tidak dapat mengimpor pesanan.");
 
@@ -47,10 +47,10 @@ export async function POST(
 
   const { sourceLabel, statusId, items } = parsed.data;
 
-  const summary = dbTransaction((db) => {
+  const summary = await dbTransaction(async (db) => {
     let targetStatus = statusId ?? null;
     if (!targetStatus) {
-      const def = db
+      const def = await db
         .prepare("SELECT id FROM subproject_statuses WHERE subproject_id = ? AND is_default = 1 LIMIT 1")
         .get(subId) as { id: string } | undefined;
       targetStatus = def?.id ?? null;
@@ -74,7 +74,7 @@ export async function POST(
     let totalProfit = 0;
 
     for (const it of items) {
-      insOrder.run(
+      await insOrder.run(
         newId("ord"),
         subId,
         it.buyerName.trim(),
@@ -105,7 +105,7 @@ export async function POST(
         );
         const targetNorm = normalizeText(`${it.menuName} ${it.variantName ?? ""}`);
         if (cleanAlias && cleanAlias.length >= 2 && cleanAlias !== targetNorm) {
-          insAlias.run(
+          await insAlias.run(
             newId("ali"),
             ctx.access.id,
             cleanAlias,
@@ -121,7 +121,7 @@ export async function POST(
       }
     }
 
-    logActivity({
+    await logActivity({
       projectId: ctx.access.id,
       subprojectId: subId,
       actor: auth.user,
@@ -129,7 +129,7 @@ export async function POST(
       entityType: "Order",
       entityLabel: `Mengimpor ${inserted} pesanan dari "${sourceLabel}" (estimasi untung Rp ${totalProfit.toLocaleString("id-ID")})`,
       afterData: { sourceLabel, inserted, aliasesSaved, totalProfit },
-    });
+    }, db);
 
     return { inserted, aliasesSaved, totalProfit };
   });

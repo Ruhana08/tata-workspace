@@ -18,7 +18,7 @@ export async function PATCH(req: Request) {
   const parsed = settingsSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Pengaturan tidak valid." }, { status: 400 });
 
-  dbTransaction((db) => {
+  await dbTransaction(async (db) => {
     const stmt = db.prepare(
       `INSERT INTO platform_settings (key, value, updated_at)
        VALUES (?, ?, ?)
@@ -26,7 +26,7 @@ export async function PATCH(req: Request) {
     );
     const ts = nowIso();
     for (const [k, v] of Object.entries(parsed.data)) {
-      if (v !== undefined) stmt.run(k, String(v), ts);
+      if (v !== undefined) await stmt.run(k, String(v), ts);
     }
   });
 

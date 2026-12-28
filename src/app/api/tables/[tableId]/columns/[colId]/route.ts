@@ -21,12 +21,12 @@ export async function PATCH(
   if (auth.error) return auth.error;
   const { tableId, colId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat mengubah kolom.");
 
   const db = getDb();
-  const col = db.prepare("SELECT * FROM table_columns WHERE id = ? AND table_id = ?").get(colId, tableId) as Record<string, unknown> | undefined;
+  const col = await db.prepare("SELECT * FROM table_columns WHERE id = ? AND table_id = ?").get(colId, tableId) as Record<string, unknown> | undefined;
   if (!col) return notFoundResponse("Kolom tidak ditemukan.");
 
   const body = await req.json();
@@ -36,7 +36,7 @@ export async function PATCH(
   const nextType = parsed.data.dataType ?? String(col.data_type);
   // Check type compatibility when converting to number/currency so existing data isn't corrupted silently
   if ((nextType === "number" || nextType === "currency") && nextType !== col.data_type) {
-    const records = db.prepare("SELECT data_json FROM table_records WHERE table_id = ?").all(tableId) as { data_json: string }[];
+    const records = await db.prepare("SELECT data_json FROM table_records WHERE table_id = ?").all(tableId) as { data_json: string }[];
     const colKey = String(col.col_key);
     let incompatible = 0;
     for (const r of records) {
@@ -60,12 +60,12 @@ export async function PATCH(
   const nextHidden = parsed.data.isHidden !== undefined ? (parsed.data.isHidden ? 1 : 0) : Number(col.is_hidden);
   const nextMobile = parsed.data.isMobilePrimary !== undefined ? (parsed.data.isMobilePrimary ? 1 : 0) : Number(col.is_mobile_primary);
 
-  db.prepare(
+  await db.prepare(
     `UPDATE table_columns SET label = ?, data_type = ?, is_required = ?, options_json = ?, is_hidden = ?, is_mobile_primary = ?
      WHERE id = ?`
   ).run(nextLabel, nextType, nextReq, nextOpts, nextHidden, nextMobile, colId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,
@@ -87,22 +87,22 @@ export async function DELETE(
   if (auth.error) return auth.error;
   const { tableId, colId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat menghapus kolom.");
 
   const db = getDb();
-  const countRow = db.prepare("SELECT COUNT(*) as cnt FROM table_columns WHERE table_id = ?").get(tableId) as { cnt: number };
-  if (countRow.cnt <= 1) {
+  const countRow = await db.prepare("SELECT COUNT(*) as cnt FROM table_columns WHERE table_id = ?").get(tableId) as { cnt: number | string };
+  if (Number(countRow.cnt) <= 1) {
     return NextResponse.json({ error: "Tabel harus memiliki minimal 1 kolom." }, { status: 400 });
   }
 
-  const col = db.prepare("SELECT * FROM table_columns WHERE id = ? AND table_id = ?").get(colId, tableId) as Record<string, unknown> | undefined;
+  const col = await db.prepare("SELECT * FROM table_columns WHERE id = ? AND table_id = ?").get(colId, tableId) as Record<string, unknown> | undefined;
   if (!col) return notFoundResponse("Kolom tidak ditemukan.");
 
-  db.prepare("DELETE FROM table_columns WHERE id = ?").run(colId);
+  await db.prepare("DELETE FROM table_columns WHERE id = ?").run(colId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,

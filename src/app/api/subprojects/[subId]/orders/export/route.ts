@@ -18,7 +18,7 @@ export async function GET(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canRead) return denyResponse();
 
@@ -27,7 +27,7 @@ export async function GET(
   const q = url.searchParams.get("q") ?? "";
   const statusId = url.searchParams.get("statusId") ?? "ALL";
 
-  const { orders, menuRekap, totals, paymentSummary } = loadOrdersAndRekap(subId, q, statusId);
+  const { orders, menuRekap, totals, paymentSummary } = await loadOrdersAndRekap(subId, q, statusId);
 
   const rekapRows: Record<string, string | number>[] = menuRekap.map((r) => ({
     "Nama Menu": String(neutralizeSpreadsheetFormula(r.menuName)),
@@ -90,7 +90,7 @@ export async function GET(
     `rekap_${ctx.subproject.name}`.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") ||
     "rekap_menu";
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: subId,
     actor: auth.user,

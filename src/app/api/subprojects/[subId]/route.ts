@@ -21,18 +21,18 @@ export async function GET(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse("Subproject tidak ditemukan.");
   if (!ctx.access.canRead) return denyResponse();
 
   const db = getDb();
-  const s = db.prepare("SELECT * FROM subprojects WHERE id = ?").get(subId) as Record<string, unknown>;
+  const s = await db.prepare("SELECT * FROM subprojects WHERE id = ?").get(subId) as Record<string, unknown>;
 
-  const products = db
+  const products = await db
     .prepare("SELECT * FROM products WHERE subproject_id = ? ORDER BY sort_order ASC, created_at ASC")
     .all(subId) as Record<string, unknown>[];
 
-  const variants = db
+  const variants = await db
     .prepare(
       `SELECT v.* FROM product_variants v
        JOIN products p ON p.id = v.product_id
@@ -48,11 +48,11 @@ export async function GET(
     variantsByProduct.get(pid)!.push(v);
   }
 
-  const bundles = db
+  const bundles = await db
     .prepare("SELECT * FROM bundles WHERE subproject_id = ? ORDER BY created_at ASC")
     .all(subId) as Record<string, unknown>[];
 
-  const tables = db
+  const tables = await db
     .prepare(
       `SELECT ct.*, (SELECT COUNT(*) FROM table_records tr WHERE tr.table_id = ct.id) AS record_count
        FROM custom_tables ct
@@ -61,7 +61,7 @@ export async function GET(
     )
     .all(subId) as Record<string, unknown>[];
 
-  const columns = db
+  const columns = await db
     .prepare(
       `SELECT tc.* FROM table_columns tc
        JOIN custom_tables ct ON ct.id = tc.table_id
@@ -77,7 +77,7 @@ export async function GET(
     colsByTable.get(tid)!.push(c);
   }
 
-  const statuses = db
+  const statuses = await db
     .prepare("SELECT * FROM subproject_statuses WHERE subproject_id = ? ORDER BY sort_order ASC")
     .all(subId) as Record<string, unknown>[];
 
@@ -173,7 +173,7 @@ export async function PATCH(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat mengubah pengaturan subproject.");
 
@@ -184,7 +184,7 @@ export async function PATCH(
   }
 
   const db = getDb();
-  const current = db.prepare("SELECT * FROM subprojects WHERE id = ?").get(subId) as Record<string, unknown>;
+  const current = await db.prepare("SELECT * FROM subprojects WHERE id = ?").get(subId) as Record<string, unknown>;
 
   const nextName = parsed.data.name?.trim() ?? String(current.name);
   const nextDesc = parsed.data.description?.trim() ?? String(current.description ?? "");
@@ -193,12 +193,12 @@ export async function PATCH(
   const nextEnd = parsed.data.endDate !== undefined ? parsed.data.endDate : (current.end_date as string | null);
   const nextModal = parsed.data.modalAmount !== undefined ? parsed.data.modalAmount : (current.modal_amount as number | null);
 
-  db.prepare(
+  await db.prepare(
     `UPDATE subprojects SET name = ?, description = ?, status = ?, start_date = ?, end_date = ?, modal_amount = ?, updated_at = ?
      WHERE id = ?`
   ).run(nextName, nextDesc, nextStatus, nextStart, nextEnd, nextModal, nowIso(), subId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: subId,
     actor: auth.user,
@@ -220,14 +220,14 @@ export async function DELETE(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat menghapus subproject.");
 
   const db = getDb();
-  db.prepare("DELETE FROM subprojects WHERE id = ?").run(subId);
+  await db.prepare("DELETE FROM subprojects WHERE id = ?").run(subId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     actor: auth.user,
     action: "Delete",

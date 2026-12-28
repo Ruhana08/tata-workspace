@@ -5,19 +5,21 @@ import { denyResponse, logActivity, notFoundResponse, resolveTableAccess } from 
 import { validateAndCoerceRecord } from "@/lib/server/validation";
 import type { TableColumnDTO } from "@/lib/types";
 
-function loadColumns(tableId: string): TableColumnDTO[] {
+async function loadColumns(tableId: string): Promise<TableColumnDTO[]> {
   const db = getDb();
-  const rows = db.prepare("SELECT * FROM table_columns WHERE table_id = ? ORDER BY sort_order ASC").all(tableId) as Record<string, unknown>[];
+  const rows = await db
+    .prepare("SELECT * FROM table_columns WHERE table_id = ? ORDER BY sort_order ASC")
+    .all<Record<string, unknown>>(tableId);
   return rows.map((c) => ({
     id: String(c.id),
     tableId: String(c.table_id),
     colKey: String(c.col_key),
     label: String(c.label),
     dataType: String(c.data_type) as TableColumnDTO["dataType"],
-    isRequired: Boolean(c.is_required),
+    isRequired: Boolean(Number(c.is_required ?? 0)),
     options: safeJsonParse<string[]>(c.options_json, []),
-    isHidden: Boolean(c.is_hidden),
-    isMobilePrimary: Boolean(c.is_mobile_primary),
+    isHidden: Boolean(Number(c.is_hidden ?? 0)),
+    isMobilePrimary: Boolean(Number(c.is_mobile_primary ?? 0)),
     sortOrder: Number(c.sort_order ?? 0),
   }));
 }
@@ -30,7 +32,7 @@ export async function GET(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse("Tabel tidak ditemukan.");
   if (!ctx.access.canRead) return denyResponse();
 
@@ -43,9 +45,9 @@ export async function GET(
   const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
   const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") ?? 25)));
 
-  const columns = loadColumns(tableId);
+  const columns = await loadColumns(tableId);
   const db = getDb();
-  const rawRows = db
+  const rawRows = await db
     .prepare("SELECT * FROM table_records WHERE table_id = ? ORDER BY created_at DESC")
     .all(tableId) as Record<string, unknown>[];
 
@@ -144,12 +146,12 @@ export async function POST(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse("Tabel tidak ditemukan.");
   if (!ctx.access.canEditData) return denyResponse("Role Viewer hanya dapat melihat data.");
 
   const body = await req.json();
-  const columns = loadColumns(tableId);
+  const columns = await loadColumns(tableId);
   const validated = validateAndCoerceRecord(columns, body.data ?? body);
 
   if (!validated.ok) {
@@ -163,14 +165,14 @@ export async function POST(
   const ts = nowIso();
   const db = getDb();
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO table_records (id, table_id, data_json, version, updated_by_id, updated_by_name, created_at, updated_at)
      VALUES (?, ?, ?, 1, ?, ?, ?, ?)`
   ).run(recId, tableId, JSON.stringify(validated.data), auth.user.id, auth.user.fullName, ts, ts);
 
   const labelCol = columns[0];
   const labelVal = labelCol ? String(validated.data[labelCol.colKey] ?? "Data baru") : "Data baru";
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,

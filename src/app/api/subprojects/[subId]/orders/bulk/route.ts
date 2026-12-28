@@ -32,7 +32,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canEditData) return denyResponse("Role Viewer tidak dapat mengubah data secara massal.");
 
@@ -46,12 +46,12 @@ export async function POST(
   let affected = 0;
   let aliasesSaved = 0;
 
-  dbTransaction((db) => {
+  await dbTransaction(async (db) => {
     const ts = nowIso();
 
     if (action === "set_status") {
       const sts = statusId
-        ? (db.prepare("SELECT label FROM subproject_statuses WHERE id = ? AND subproject_id = ?").get(statusId, subId) as { label: string } | undefined)
+        ? (await db.prepare("SELECT label FROM subproject_statuses WHERE id = ? AND subproject_id = ?").get(statusId, subId) as { label: string } | undefined)
         : undefined;
       if (statusId && !sts) {
         throw new Error("Status tujuan tidak ditemukan.");
@@ -61,11 +61,11 @@ export async function POST(
         "UPDATE order_items SET status_id = ?, updated_by_id = ?, updated_by_name = ?, updated_at = ? WHERE id = ? AND subproject_id = ?"
       );
       for (const oid of orderIds) {
-        const res = stmt.run(statusId ?? null, auth.user.id, auth.user.fullName, ts, oid, subId);
+        const res = await stmt.run(statusId ?? null, auth.user.id, auth.user.fullName, ts, oid, subId);
         affected += Number(res.changes ?? 0);
       }
 
-      logActivity({
+      await logActivity({
         projectId: ctx.access.id,
         subprojectId: subId,
         actor: auth.user,
@@ -73,7 +73,7 @@ export async function POST(
         entityType: "Order",
         entityLabel: `Mengubah status ${affected} pesanan sekaligus → ${sts?.label ?? "Tanpa Status"}`,
         afterData: { count: affected, statusId, statusLabel: sts?.label ?? null },
-      });
+      }, db);
     } else if (action === "set_menu") {
       if (!menu) throw new Error("Data menu tujuan wajib diisi.");
 
@@ -99,11 +99,11 @@ export async function POST(
       const targetNorm = normalizeText(`${menu.menuName} ${menu.variantName ?? ""}`);
 
       for (const oid of orderIds) {
-        const oldRow = getOld.get(oid, subId) as { menu_name: string; variant_name: string | null; qty: number } | undefined;
+        const oldRow = await getOld.get(oid, subId) as { menu_name: string; variant_name: string | null; qty: number } | undefined;
         if (!oldRow) continue;
 
         const nextQty = menu.qty !== undefined && menu.qty !== null ? menu.qty : Number(oldRow.qty ?? 1);
-        const res = updStmt.run(
+        const res = await updStmt.run(
           menu.menuType,
           menu.menuId ?? null,
           menu.menuName.trim(),
@@ -123,7 +123,7 @@ export async function POST(
         if (menu.saveAlias && (menu.menuType === "product" || menu.menuType === "bundle") && menu.menuId) {
           const oldNorm = normalizeText(`${oldRow.menu_name} ${oldRow.variant_name ?? ""}`);
           if (oldNorm && oldNorm.length >= 2 && oldNorm !== targetNorm && !savedAliasSet.has(oldNorm)) {
-            insAlias.run(
+            await insAlias.run(
               newId("ali"),
               ctx.access.id,
               oldNorm,
@@ -140,7 +140,7 @@ export async function POST(
         }
       }
 
-      logActivity({
+      await logActivity({
         projectId: ctx.access.id,
         subprojectId: subId,
         actor: auth.user,
@@ -150,15 +150,15 @@ export async function POST(
           menu.variantName ? ` (${menu.variantName})` : ""
         } (Awal Rp ${menu.unitCost.toLocaleString("id-ID")}, Reseller Rp ${menu.unitPrice.toLocaleString("id-ID")})`,
         afterData: { count: affected, menuName: menu.menuName, unitCost: menu.unitCost, unitPrice: menu.unitPrice, aliasesSaved },
-      });
+      }, db);
     } else if (action === "delete") {
       const stmt = db.prepare("DELETE FROM order_items WHERE id = ? AND subproject_id = ?");
       for (const oid of orderIds) {
-        const res = stmt.run(oid, subId);
+        const res = await stmt.run(oid, subId);
         affected += Number(res.changes ?? 0);
       }
 
-      logActivity({
+      await logActivity({
         projectId: ctx.access.id,
         subprojectId: subId,
         actor: auth.user,
@@ -166,7 +166,7 @@ export async function POST(
         entityType: "Order",
         entityLabel: `Menghapus ${affected} pesanan sekaligus via checklist`,
         afterData: { deletedCount: affected },
-      });
+      }, db);
     }
   });
 

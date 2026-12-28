@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { AuthUser, Role, Visibility } from "@/lib/types";
-import { getDb, newId, nowIso } from "./db";
+import { getDb, newId, nowIso, type DbClient } from "./db";
 
 export interface ProjectAccess {
   id: string;
@@ -18,13 +18,16 @@ export interface ProjectAccess {
  * Authoritative server-side RBAC check.
  * IMPORTANT: Platform Owners do NOT automatically get access to Private/Restricted projects!
  */
-export function resolveProjectAccess(user: AuthUser, projectId: string): ProjectAccess | null {
+export async function resolveProjectAccess(
+  user: AuthUser,
+  projectId: string
+): Promise<ProjectAccess | null> {
   const db = getDb();
-  const project = db
+  const project = await db
     .prepare("SELECT id, name, description, owner_id, visibility FROM projects WHERE id = ?")
-    .get(projectId) as
-    | { id: string; name: string; description: string; owner_id: string; visibility: Visibility }
-    | undefined;
+    .get<{ id: string; name: string; description: string; owner_id: string; visibility: Visibility }>(
+      projectId
+    );
 
   if (!project) return null;
 
@@ -32,11 +35,11 @@ export function resolveProjectAccess(user: AuthUser, projectId: string): Project
   if (project.owner_id === user.id) {
     role = "Owner";
   } else {
-    const member = db
+    const member = await db
       .prepare(
         "SELECT role FROM project_members WHERE project_id = ? AND (user_id = ? OR LOWER(invited_email) = LOWER(?)) LIMIT 1"
       )
-      .get(projectId, user.id, user.email) as { role: Role } | undefined;
+      .get<{ role: Role }>(projectId, user.id, user.email);
     if (member) role = member.role;
   }
 
@@ -58,29 +61,29 @@ export function resolveProjectAccess(user: AuthUser, projectId: string): Project
   };
 }
 
-export function resolveSubprojectAccess(user: AuthUser, subprojectId: string) {
+export async function resolveSubprojectAccess(user: AuthUser, subprojectId: string) {
   const db = getDb();
-  const row = db
+  const row = await db
     .prepare("SELECT id, project_id, name FROM subprojects WHERE id = ?")
-    .get(subprojectId) as { id: string; project_id: string; name: string } | undefined;
+    .get<{ id: string; project_id: string; name: string }>(subprojectId);
   if (!row) return null;
-  const access = resolveProjectAccess(user, row.project_id);
+  const access = await resolveProjectAccess(user, row.project_id);
   if (!access) return null;
   return { subproject: row, access };
 }
 
-export function resolveTableAccess(user: AuthUser, tableId: string) {
+export async function resolveTableAccess(user: AuthUser, tableId: string) {
   const db = getDb();
-  const row = db
+  const row = await db
     .prepare(
       `SELECT t.id, t.subproject_id, t.name, s.project_id
        FROM custom_tables t
        JOIN subprojects s ON s.id = t.subproject_id
        WHERE t.id = ?`
     )
-    .get(tableId) as { id: string; subproject_id: string; name: string; project_id: string } | undefined;
+    .get<{ id: string; subproject_id: string; name: string; project_id: string }>(tableId);
   if (!row) return null;
-  const access = resolveProjectAccess(user, row.project_id);
+  const access = await resolveProjectAccess(user, row.project_id);
   if (!access) return null;
   return { table: row, access };
 }
@@ -93,37 +96,44 @@ export function notFoundResponse(message = "Data tidak ditemukan.") {
   return NextResponse.json({ error: message }, { status: 404 });
 }
 
-export function logActivity(params: {
-  projectId: string;
-  subprojectId?: string | null;
-  actor: AuthUser;
-  action: "Create" | "Update" | "Delete" | "Import" | "Export" | "Config";
-  entityType: string;
-  entityLabel: string;
-  beforeData?: Record<string, unknown> | null;
-  afterData?: Record<string, unknown> | null;
-}): void {
-  const db = getDb();
+export async function logActivity(
+  params: {
+    projectId: string;
+    subprojectId?: string | null;
+    actor: AuthUser;
+    action: "Create" | "Update" | "Delete" | "Import" | "Export" | "Config";
+    entityType: string;
+    entityLabel: string;
+    beforeData?: Record<string, unknown> | null;
+    afterData?: Record<string, unknown> | null;
+  },
+  tx?: DbClient
+): Promise<void> {
+  const db = tx ?? getDb();
   const ts = nowIso();
-  db.prepare(
-    `INSERT INTO activity_logs (id, project_id, subproject_id, actor_id, actor_name, action, entity_type, entity_label, before_json, after_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    newId("log"),
-    params.projectId,
-    params.subprojectId ?? null,
-    params.actor.id,
-    params.actor.fullName,
-    params.action,
-    params.entityType,
-    params.entityLabel,
-    params.beforeData ? JSON.stringify(params.beforeData) : null,
-    params.afterData ? JSON.stringify(params.afterData) : null,
-    ts
-  );
+  await db
+    .prepare(
+      `INSERT INTO activity_logs (id, project_id, subproject_id, actor_id, actor_name, action, entity_type, entity_label, before_json, after_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      newId("log"),
+      params.projectId,
+      params.subprojectId ?? null,
+      params.actor.id,
+      params.actor.fullName,
+      params.action,
+      params.entityType,
+      params.entityLabel,
+      params.beforeData ? JSON.stringify(params.beforeData) : null,
+      params.afterData ? JSON.stringify(params.afterData) : null,
+      ts
+    );
 
-  db.prepare("UPDATE projects SET updated_at = ? WHERE id = ?").run(ts, params.projectId);
+  await db.prepare("UPDATE projects SET updated_at = ? WHERE id = ?").run(ts, params.projectId);
   if (params.subprojectId) {
-    db.prepare("UPDATE subprojects SET updated_at = ? WHERE id = ?").run(ts, params.subprojectId);
+    await db
+      .prepare("UPDATE subprojects SET updated_at = ? WHERE id = ?")
+      .run(ts, params.subprojectId);
   }
 }

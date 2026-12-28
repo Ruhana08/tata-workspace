@@ -45,7 +45,7 @@ export async function POST(req: Request) {
 
     const db = getDb();
 
-    let userRow = db
+    let userRow = await db
       .prepare("SELECT * FROM users WHERE LOWER(email) = ?")
       .get(email) as Record<string, unknown> | undefined;
 
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
           { status: 401 }
         );
       }
-      const allowAutoRow = db
+      const allowAutoRow = await db
         .prepare("SELECT value FROM platform_settings WHERE key = 'allow_auto_account'")
         .get() as { value: string } | undefined;
       if (allowAutoRow && allowAutoRow.value === "false") {
@@ -74,17 +74,17 @@ export async function POST(req: Request) {
         .replace(/[._-]+/g, " ")
         .replace(/\b\w/g, (c) => c.toUpperCase());
       const ts = nowIso();
-      db.prepare(
+      await db.prepare(
         `INSERT INTO users (id, email, password_hash, full_name, phone, business_name, is_platform_owner, is_active, created_at, updated_at)
          VALUES (?, ?, ?, ?, '', '', 0, 1, ?, ?)`
       ).run(id, email, hashPassword(password), name, ts, ts);
 
       // Link any pending invitations matching this email
-      db.prepare(
+      await db.prepare(
         "UPDATE project_members SET user_id = ? WHERE LOWER(invited_email) = ? AND user_id IS NULL"
       ).run(id, email);
 
-      userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(id) as Record<string, unknown>;
+      userRow = await db.prepare("SELECT * FROM users WHERE id = ?").get(id) as Record<string, unknown>;
     } else {
       if (!verifyPassword(password, String(userRow.password_hash))) {
         recordFailedLogin(rateKey);
@@ -110,7 +110,7 @@ export async function POST(req: Request) {
 
     clearLoginRateLimit(rateKey);
 
-    const { token, expiresAt } = createSession(String(userRow.id));
+    const { token, expiresAt } = await createSession(String(userRow.id));
     const res = NextResponse.json({
       user: {
         id: String(userRow.id),

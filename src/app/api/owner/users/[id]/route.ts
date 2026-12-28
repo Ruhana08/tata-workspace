@@ -22,13 +22,13 @@ export async function PATCH(
   if (!parsed.success) return NextResponse.json({ error: "Input tidak valid." }, { status: 400 });
 
   const db = getDb();
-  db.prepare("UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?").run(
+  await db.prepare("UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?").run(
     parsed.data.isActive ? 1 : 0,
     nowIso(),
     id
   );
   if (!parsed.data.isActive) {
-    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
+    await db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
   }
   return NextResponse.json({ ok: true });
 }

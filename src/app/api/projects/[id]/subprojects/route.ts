@@ -23,7 +23,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { id } = await params;
 
-  const access = resolveProjectAccess(auth.user, id);
+  const access = await resolveProjectAccess(auth.user, id);
   if (!access) return notFoundResponse();
   if (!access.canManage) return denyResponse("Hanya Project Owner yang dapat menambahkan subproject.");
 
@@ -36,8 +36,8 @@ export async function POST(
   const subId = newId("sub");
   const ts = nowIso();
 
-  dbTransaction((db) => {
-    db.prepare(
+  await dbTransaction(async (db) => {
+    await db.prepare(
       `INSERT INTO subprojects (id, project_id, name, description, status, start_date, end_date, modal_amount, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
@@ -53,11 +53,11 @@ export async function POST(
       ts
     );
 
-    seedDefaultStatusesForSubproject(db, subId);
+    await seedDefaultStatusesForSubproject(db, subId);
 
     if (parsed.data.createDefaultOrderTable) {
       const tblId = newId("tbl");
-      db.prepare(
+      await db.prepare(
         `INSERT INTO custom_tables (id, subproject_id, name, description, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)`
       ).run(tblId, subId, `Pesanan ${parsed.data.name.trim()}`, "Tabel pesanan utama (bebas dikustomisasi).", ts, ts);
@@ -66,14 +66,14 @@ export async function POST(
         `INSERT INTO table_columns (id, table_id, col_key, label, data_type, is_required, options_json, is_hidden, is_mobile_primary, sort_order)
          VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
       );
-      insCol.run(newId("col"), tblId, "nama_pembeli", "Nama Pembeli", "text", 1, "[]", 1, 0);
-      insCol.run(newId("col"), tblId, "no_telepon", "No. Telepon", "phone", 0, "[]", 0, 1);
-      insCol.run(newId("col"), tblId, "jumlah", "Jumlah", "number", 1, "[]", 1, 2);
-      insCol.run(newId("col"), tblId, "total", "Total (Rp)", "currency", 1, "[]", 1, 3);
-      insCol.run(newId("col"), tblId, "status_bayar", "Status Bayar", "select", 1, JSON.stringify(["Lunas", "Belum Bayar"]), 1, 4);
+      await insCol.run(newId("col"), tblId, "nama_pembeli", "Nama Pembeli", "text", 1, "[]", 1, 0);
+      await insCol.run(newId("col"), tblId, "no_telepon", "No. Telepon", "phone", 0, "[]", 0, 1);
+      await insCol.run(newId("col"), tblId, "jumlah", "Jumlah", "number", 1, "[]", 1, 2);
+      await insCol.run(newId("col"), tblId, "total", "Total (Rp)", "currency", 1, "[]", 1, 3);
+      await insCol.run(newId("col"), tblId, "status_bayar", "Status Bayar", "select", 1, JSON.stringify(["Lunas", "Belum Bayar"]), 1, 4);
     }
 
-    logActivity({
+    await logActivity({
       projectId: id,
       subprojectId: subId,
       actor: auth.user,
@@ -81,7 +81,7 @@ export async function POST(
       entityType: "Subproject",
       entityLabel: `Menambahkan subproject "${parsed.data.name.trim()}"`,
       afterData: { name: parsed.data.name.trim(), status: parsed.data.status },
-    });
+    }, db);
   });
 
   return NextResponse.json({ id: subId }, { status: 201 });

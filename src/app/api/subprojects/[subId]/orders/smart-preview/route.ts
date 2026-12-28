@@ -22,11 +22,11 @@ export async function POST(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canEditData) return denyResponse("Role Viewer tidak dapat mengimpor pesanan.");
 
-  const { catalog, aliases } = loadSubprojectCatalog(subId, ctx.access.id);
+  const { catalog, aliases } = await loadSubprojectCatalog(subId, ctx.access.id);
   const contentType = req.headers.get("content-type") ?? "";
 
   try {

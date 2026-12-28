@@ -13,7 +13,7 @@ export async function GET(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse("Tabel tidak ditemukan.");
   if (!ctx.access.canRead) return denyResponse();
 
@@ -24,12 +24,12 @@ export async function GET(
   const filterVal = url.searchParams.get("filterVal") ?? "";
 
   const db = getDb();
-  const cols = db
+  const cols = await db
     .prepare("SELECT col_key, label FROM table_columns WHERE table_id = ? AND is_hidden = 0 ORDER BY sort_order ASC")
     .all(tableId) as { col_key: string; label: string }[];
 
   let records = (
-    db.prepare("SELECT data_json FROM table_records WHERE table_id = ? ORDER BY created_at DESC").all(tableId) as {
+    await db.prepare("SELECT data_json FROM table_records WHERE table_id = ? ORDER BY created_at DESC").all(tableId) as {
       data_json: string;
     }[]
   ).map((r) => safeJsonParse<Record<string, unknown>>(r.data_json, {}));
@@ -61,7 +61,7 @@ export async function GET(
 
   const safeName = ctx.table.name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "export";
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,

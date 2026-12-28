@@ -28,7 +28,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat mengelola bundle.");
 
@@ -41,7 +41,7 @@ export async function POST(
   const db = getDb();
   const bundleId = newId("bnd");
   const ts = nowIso();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO bundles (id, subproject_id, name, description, cost_price, price, items_json, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -56,7 +56,7 @@ export async function POST(
     ts
   );
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: subId,
     actor: auth.user,

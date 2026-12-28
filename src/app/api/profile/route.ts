@@ -41,7 +41,7 @@ export async function PATCH(req: Request) {
       ? null
       : parsed.data.avatarUrl;
 
-  db.prepare(
+  await db.prepare(
     "UPDATE users SET full_name = ?, phone = ?, business_name = ?, avatar_url = ?, updated_at = ? WHERE id = ?"
   ).run(
     parsed.data.fullName.trim(),
@@ -53,7 +53,7 @@ export async function PATCH(req: Request) {
   );
 
   // Keep member display names synced
-  db.prepare("UPDATE project_members SET display_name = ? WHERE user_id = ?").run(
+  await db.prepare("UPDATE project_members SET display_name = ? WHERE user_id = ?").run(
     parsed.data.fullName.trim(),
     auth.user.id
   );

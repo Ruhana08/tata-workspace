@@ -22,10 +22,10 @@ export async function PATCH(
   const { prodId } = await params;
 
   const db = getDb();
-  const prod = db.prepare("SELECT * FROM products WHERE id = ?").get(prodId) as Record<string, unknown> | undefined;
+  const prod = await db.prepare("SELECT * FROM products WHERE id = ?").get(prodId) as Record<string, unknown> | undefined;
   if (!prod) return notFoundResponse("Produk tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(prod.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(prod.subproject_id));
   if (!ctx || !ctx.access.canManage) return denyResponse();
 
   const body = await req.json();
@@ -45,11 +45,11 @@ export async function PATCH(
     ? JSON.stringify(parsed.data.attributes.filter((a) => a.key.trim()))
     : String(prod.attributes_json ?? "[]");
 
-  db.prepare(
+  await db.prepare(
     "UPDATE products SET name = ?, description = ?, cost_price = ?, reseller_price = ?, base_price = ?, attributes_json = ?, updated_at = ? WHERE id = ?"
   ).run(nextName, nextDesc, nextCost, nextReseller, nextReseller, nextAttrs, nowIso(), prodId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(prod.subproject_id),
     actor: auth.user,
@@ -75,15 +75,15 @@ export async function DELETE(
   const { prodId } = await params;
 
   const db = getDb();
-  const prod = db.prepare("SELECT * FROM products WHERE id = ?").get(prodId) as Record<string, unknown> | undefined;
+  const prod = await db.prepare("SELECT * FROM products WHERE id = ?").get(prodId) as Record<string, unknown> | undefined;
   if (!prod) return notFoundResponse("Produk tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(prod.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(prod.subproject_id));
   if (!ctx || !ctx.access.canManage) return denyResponse();
 
-  db.prepare("DELETE FROM products WHERE id = ?").run(prodId);
+  await db.prepare("DELETE FROM products WHERE id = ?").run(prodId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(prod.subproject_id),
     actor: auth.user,

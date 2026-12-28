@@ -57,25 +57,25 @@ export function normalizeText(s: string): string {
     .trim();
 }
 
-export function loadSubprojectCatalog(subId: string, projectId: string): {
+export async function loadSubprojectCatalog(subId: string, projectId: string): Promise<{
   catalog: CatalogItem[];
   aliases: AliasRow[];
-} {
+}> {
   const db = getDb();
-  const products = db
+  const products = await db
     .prepare("SELECT * FROM products WHERE subproject_id = ? ORDER BY sort_order ASC, created_at ASC")
-    .all(subId) as Record<string, unknown>[];
-  const variants = db
+    .all<Record<string, unknown>>(subId);
+  const variants = await db
     .prepare(
       `SELECT v.* FROM product_variants v
        JOIN products p ON p.id = v.product_id
        WHERE p.subproject_id = ?
        ORDER BY v.sort_order ASC`
     )
-    .all(subId) as Record<string, unknown>[];
-  const bundles = db
+    .all<Record<string, unknown>>(subId);
+  const bundles = await db
     .prepare("SELECT * FROM bundles WHERE subproject_id = ? ORDER BY created_at ASC")
-    .all(subId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(subId);
 
   const varsByProd = new Map<string, Record<string, unknown>[]>();
   for (const v of variants) {
@@ -147,9 +147,9 @@ export function loadSubprojectCatalog(subId: string, projectId: string): {
     }
   }
 
-  const aliasRows = db
+  const aliasRows = await db
     .prepare("SELECT * FROM menu_aliases WHERE project_id = ?")
-    .all(projectId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(projectId);
 
   const aliases: AliasRow[] = aliasRows.map((a) => ({
     id: String(a.id),

@@ -13,12 +13,12 @@ export async function PATCH(
   if (auth.error) return auth.error;
   const { tableId, recId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canEditData) return denyResponse("Role Viewer hanya dapat melihat data.");
 
   const db = getDb();
-  const existing = db
+  const existing = await db
     .prepare("SELECT * FROM table_records WHERE id = ? AND table_id = ?")
     .get(recId, tableId) as Record<string, unknown> | undefined;
   if (!existing) return notFoundResponse("Data tidak ditemukan.");
@@ -40,7 +40,7 @@ export async function PATCH(
     );
   }
 
-  const colRows = db.prepare("SELECT * FROM table_columns WHERE table_id = ? ORDER BY sort_order ASC").all(tableId) as Record<string, unknown>[];
+  const colRows = await db.prepare("SELECT * FROM table_columns WHERE table_id = ? ORDER BY sort_order ASC").all(tableId) as Record<string, unknown>[];
   const columns: TableColumnDTO[] = colRows.map((c) => ({
     id: String(c.id),
     tableId: String(c.table_id),
@@ -64,14 +64,14 @@ export async function PATCH(
 
   const beforeData = safeJsonParse<Record<string, unknown>>(existing.data_json, {});
   const ts = nowIso();
-  db.prepare(
+  await db.prepare(
     `UPDATE table_records SET data_json = ?, version = version + 1, updated_by_id = ?, updated_by_name = ?, updated_at = ?
      WHERE id = ?`
   ).run(JSON.stringify(validated.data), auth.user.id, auth.user.fullName, ts, recId);
 
   const labelCol = columns[0];
   const labelVal = labelCol ? String(validated.data[labelCol.colKey] ?? "Data") : "Data";
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,
@@ -93,21 +93,21 @@ export async function DELETE(
   if (auth.error) return auth.error;
   const { tableId, recId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canEditData) return denyResponse("Role Viewer hanya dapat melihat data.");
 
   const db = getDb();
-  const existing = db
+  const existing = await db
     .prepare("SELECT * FROM table_records WHERE id = ? AND table_id = ?")
     .get(recId, tableId) as Record<string, unknown> | undefined;
   if (!existing) return notFoundResponse("Data tidak ditemukan.");
 
   const beforeData = safeJsonParse<Record<string, unknown>>(existing.data_json, {});
   const firstVal = Object.values(beforeData)[0];
-  db.prepare("DELETE FROM table_records WHERE id = ?").run(recId);
+  await db.prepare("DELETE FROM table_records WHERE id = ?").run(recId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,

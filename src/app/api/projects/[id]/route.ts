@@ -23,12 +23,12 @@ export async function GET(
   if (auth.error) return auth.error;
   const { id } = await params;
 
-  const access = resolveProjectAccess(auth.user, id);
+  const access = await resolveProjectAccess(auth.user, id);
   if (!access) return notFoundResponse("Project tidak ditemukan.");
   if (!access.canRead) return denyResponse();
 
   const db = getDb();
-  const projectRow = db
+  const projectRow = await db
     .prepare(
       `SELECT p.*, u.full_name AS owner_name, u.email AS owner_email
        FROM projects p
@@ -37,7 +37,7 @@ export async function GET(
     )
     .get(id) as Record<string, unknown>;
 
-  const subprojects = db
+  const subprojects = await db
     .prepare(
       `SELECT s.*,
         (SELECT COUNT(*) FROM products pr WHERE pr.subproject_id = s.id) AS product_count,
@@ -50,11 +50,11 @@ export async function GET(
     )
     .all(id) as Record<string, unknown>[];
 
-  const members = db
+  const members = await db
     .prepare("SELECT * FROM project_members WHERE project_id = ? ORDER BY CASE role WHEN 'Owner' THEN 1 WHEN 'Editor' THEN 2 ELSE 3 END, created_at ASC")
     .all(id) as Record<string, unknown>[];
 
-  const recentLogs = db
+  const recentLogs = await db
     .prepare(
       `SELECT al.*, s.name AS subproject_name
        FROM activity_logs al
@@ -129,7 +129,7 @@ export async function PATCH(
   if (auth.error) return auth.error;
   const { id } = await params;
 
-  const access = resolveProjectAccess(auth.user, id);
+  const access = await resolveProjectAccess(auth.user, id);
   if (!access) return notFoundResponse("Project tidak ditemukan.");
   if (!access.canManage) return denyResponse("Hanya Project Owner yang dapat mengubah pengaturan project.");
 
@@ -144,7 +144,7 @@ export async function PATCH(
   const nextVis = parsed.data.visibility ?? access.visibility;
 
   const db = getDb();
-  db.prepare("UPDATE projects SET name = ?, description = ?, visibility = ?, updated_at = ? WHERE id = ?").run(
+  await db.prepare("UPDATE projects SET name = ?, description = ?, visibility = ?, updated_at = ? WHERE id = ?").run(
     nextName,
     nextDesc,
     nextVis,
@@ -152,7 +152,7 @@ export async function PATCH(
     id
   );
 
-  logActivity({
+  await logActivity({
     projectId: id,
     actor: auth.user,
     action: nextVis !== access.visibility ? "Config" : "Update",
@@ -176,11 +176,11 @@ export async function DELETE(
   if (auth.error) return auth.error;
   const { id } = await params;
 
-  const access = resolveProjectAccess(auth.user, id);
+  const access = await resolveProjectAccess(auth.user, id);
   if (!access) return notFoundResponse("Project tidak ditemukan.");
   if (!access.canManage) return denyResponse("Hanya Project Owner yang dapat menghapus project.");
 
   const db = getDb();
-  db.prepare("DELETE FROM projects WHERE id = ?").run(id);
+  await db.prepare("DELETE FROM projects WHERE id = ?").run(id);
   return NextResponse.json({ ok: true });
 }

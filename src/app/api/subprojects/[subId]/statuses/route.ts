@@ -19,12 +19,12 @@ export async function GET(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canRead) return denyResponse();
 
   const db = getDb();
-  const rows = db
+  const rows = await db
     .prepare("SELECT * FROM subproject_statuses WHERE subproject_id = ? ORDER BY sort_order ASC")
     .all(subId) as Record<string, unknown>[];
 
@@ -49,7 +49,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat mengelola status.");
 
@@ -61,14 +61,14 @@ export async function POST(
 
   const db = getDb();
   if (parsed.data.isDefault) {
-    db.prepare("UPDATE subproject_statuses SET is_default = 0 WHERE subproject_id = ?").run(subId);
+    await db.prepare("UPDATE subproject_statuses SET is_default = 0 WHERE subproject_id = ?").run(subId);
   }
-  const maxOrder = db
+  const maxOrder = await db
     .prepare("SELECT COALESCE(MAX(sort_order), -1) as m FROM subproject_statuses WHERE subproject_id = ?")
     .get(subId) as { m: number };
   const id = newId("sts");
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO subproject_statuses (id, subproject_id, label, color, sort_order, is_default, payment_bucket)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -81,7 +81,7 @@ export async function POST(
     parsed.data.paymentBucket
   );
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: subId,
     actor: auth.user,

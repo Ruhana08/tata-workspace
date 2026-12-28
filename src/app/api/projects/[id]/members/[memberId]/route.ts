@@ -16,12 +16,12 @@ export async function PATCH(
   if (auth.error) return auth.error;
   const { id, memberId } = await params;
 
-  const access = resolveProjectAccess(auth.user, id);
+  const access = await resolveProjectAccess(auth.user, id);
   if (!access) return notFoundResponse();
   if (!access.canManage) return denyResponse("Hanya Project Owner yang dapat mengubah role.");
 
   const db = getDb();
-  const member = db
+  const member = await db
     .prepare("SELECT * FROM project_members WHERE id = ? AND project_id = ?")
     .get(memberId, id) as Record<string, unknown> | undefined;
   if (!member) return notFoundResponse("Anggota tidak ditemukan.");
@@ -35,9 +35,9 @@ export async function PATCH(
     return NextResponse.json({ error: "Role tidak valid." }, { status: 400 });
   }
 
-  db.prepare("UPDATE project_members SET role = ? WHERE id = ?").run(parsed.data.role, memberId);
+  await db.prepare("UPDATE project_members SET role = ? WHERE id = ?").run(parsed.data.role, memberId);
 
-  logActivity({
+  await logActivity({
     projectId: id,
     actor: auth.user,
     action: "Config",
@@ -58,12 +58,12 @@ export async function DELETE(
   if (auth.error) return auth.error;
   const { id, memberId } = await params;
 
-  const access = resolveProjectAccess(auth.user, id);
+  const access = await resolveProjectAccess(auth.user, id);
   if (!access) return notFoundResponse();
   if (!access.canManage) return denyResponse("Hanya Project Owner yang dapat menghapus anggota.");
 
   const db = getDb();
-  const member = db
+  const member = await db
     .prepare("SELECT * FROM project_members WHERE id = ? AND project_id = ?")
     .get(memberId, id) as Record<string, unknown> | undefined;
   if (!member) return notFoundResponse("Anggota tidak ditemukan.");
@@ -71,9 +71,9 @@ export async function DELETE(
     return NextResponse.json({ error: "Project Owner tidak dapat dihapus." }, { status: 400 });
   }
 
-  db.prepare("DELETE FROM project_members WHERE id = ?").run(memberId);
+  await db.prepare("DELETE FROM project_members WHERE id = ?").run(memberId);
 
-  logActivity({
+  await logActivity({
     projectId: id,
     actor: auth.user,
     action: "Delete",

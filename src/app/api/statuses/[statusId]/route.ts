@@ -20,10 +20,10 @@ export async function PATCH(
   const { statusId } = await params;
 
   const db = getDb();
-  const row = db.prepare("SELECT * FROM subproject_statuses WHERE id = ?").get(statusId) as Record<string, unknown> | undefined;
+  const row = await db.prepare("SELECT * FROM subproject_statuses WHERE id = ?").get(statusId) as Record<string, unknown> | undefined;
   if (!row) return notFoundResponse("Status tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(row.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(row.subproject_id));
   if (!ctx || !ctx.access.canManage) return denyResponse();
 
   const body = await req.json();
@@ -31,7 +31,7 @@ export async function PATCH(
   if (!parsed.success) return NextResponse.json({ error: "Data status tidak valid." }, { status: 400 });
 
   if (parsed.data.isDefault) {
-    db.prepare("UPDATE subproject_statuses SET is_default = 0 WHERE subproject_id = ?").run(String(row.subproject_id));
+    await db.prepare("UPDATE subproject_statuses SET is_default = 0 WHERE subproject_id = ?").run(String(row.subproject_id));
   }
 
   const nextLabel = parsed.data.label?.trim() ?? String(row.label);
@@ -39,11 +39,11 @@ export async function PATCH(
   const nextDefault = parsed.data.isDefault !== undefined ? (parsed.data.isDefault ? 1 : 0) : Number(row.is_default);
   const nextBucket = parsed.data.paymentBucket ?? String(row.payment_bucket ?? "unpaid");
 
-  db.prepare(
+  await db.prepare(
     "UPDATE subproject_statuses SET label = ?, color = ?, is_default = ?, payment_bucket = ? WHERE id = ?"
   ).run(nextLabel, nextColor, nextDefault, nextBucket, statusId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(row.subproject_id),
     actor: auth.user,
@@ -64,14 +64,14 @@ export async function DELETE(
   const { statusId } = await params;
 
   const db = getDb();
-  const row = db.prepare("SELECT * FROM subproject_statuses WHERE id = ?").get(statusId) as Record<string, unknown> | undefined;
+  const row = await db.prepare("SELECT * FROM subproject_statuses WHERE id = ?").get(statusId) as Record<string, unknown> | undefined;
   if (!row) return notFoundResponse("Status tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(row.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(row.subproject_id));
   if (!ctx || !ctx.access.canManage) return denyResponse();
 
-  db.prepare("DELETE FROM subproject_statuses WHERE id = ?").run(statusId);
-  logActivity({
+  await db.prepare("DELETE FROM subproject_statuses WHERE id = ?").run(statusId);
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(row.subproject_id),
     actor: auth.user,

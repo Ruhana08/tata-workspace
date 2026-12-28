@@ -16,7 +16,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse();
 
@@ -24,17 +24,19 @@ export async function POST(
   const parsed = reorderSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Daftar urutan kolom tidak valid." }, { status: 400 });
 
-  dbTransaction((db) => {
+  await dbTransaction(async (db) => {
     const stmt = db.prepare("UPDATE table_columns SET sort_order = ? WHERE id = ? AND table_id = ?");
-    parsed.data.orderedIds.forEach((id, idx) => stmt.run(idx, id, tableId));
-    logActivity({
+    for (let idx = 0; idx < parsed.data.orderedIds.length; idx++) {
+      await stmt.run(idx, parsed.data.orderedIds[idx], tableId);
+    }
+    await logActivity({
       projectId: ctx.access.id,
       subprojectId: ctx.table.subproject_id,
       actor: auth.user,
       action: "Config",
       entityType: "Column",
       entityLabel: `Mengubah urutan kolom pada "${ctx.table.name}"`,
-    });
+    }, db);
   });
 
   return NextResponse.json({ ok: true });

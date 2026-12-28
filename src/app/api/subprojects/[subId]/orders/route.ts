@@ -28,7 +28,7 @@ export async function GET(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canRead) return denyResponse();
 
@@ -36,7 +36,7 @@ export async function GET(
   const q = url.searchParams.get("q") ?? "";
   const statusId = url.searchParams.get("statusId") ?? "ALL";
 
-  return NextResponse.json(loadOrdersAndRekap(subId, q, statusId));
+  return NextResponse.json(await loadOrdersAndRekap(subId, q, statusId));
 }
 
 export async function POST(
@@ -47,7 +47,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canEditData) return denyResponse("Role Viewer hanya dapat melihat data.");
 
@@ -60,7 +60,7 @@ export async function POST(
   const db = getDb();
   let statusId = parsed.data.statusId ?? null;
   if (!statusId) {
-    const def = db
+    const def = await db
       .prepare("SELECT id FROM subproject_statuses WHERE subproject_id = ? AND is_default = 1 LIMIT 1")
       .get(subId) as { id: string } | undefined;
     statusId = def?.id ?? null;
@@ -68,7 +68,7 @@ export async function POST(
 
   const id = newId("ord");
   const ts = nowIso();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO order_items (id, subproject_id, buyer_name, phone, menu_type, menu_id, menu_name, variant_id, variant_name, qty, unit_cost, unit_price, status_id, note, updated_by_id, updated_by_name, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -93,7 +93,7 @@ export async function POST(
   );
 
   const profit = (parsed.data.unitPrice - parsed.data.unitCost) * parsed.data.qty;
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: subId,
     actor: auth.user,

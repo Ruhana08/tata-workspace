@@ -29,28 +29,28 @@ function mapUserRow(row: Record<string, unknown>): AuthUser {
     phone: String(row.phone ?? ""),
     businessName: String(row.business_name ?? ""),
     avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
-    isPlatformOwner: Boolean(row.is_platform_owner),
-    isActive: Boolean(row.is_active),
+    isPlatformOwner: Boolean(Number(row.is_platform_owner ?? 0)),
+    isActive: Boolean(Number(row.is_active ?? 1)),
     createdAt: String(row.created_at),
   };
 }
 
-export function createSession(userId: string): { token: string; expiresAt: string } {
+export async function createSession(userId: string): Promise<{ token: string; expiresAt: string }> {
   const db = getDb();
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 3600 * 1000).toISOString();
 
-  db.prepare(
-    "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)"
-  ).run(tokenHash, userId, expiresAt, nowIso());
+  await db
+    .prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)")
+    .run(tokenHash, userId, expiresAt, nowIso());
 
   return { token, expiresAt };
 }
 
-export function deleteSession(token: string): void {
+export async function deleteSession(token: string): Promise<void> {
   const db = getDb();
-  db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+  await db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
 }
 
 export function shouldUseSecureCookie(): boolean {
@@ -84,21 +84,21 @@ export async function getSessionUser(): Promise<AuthUser | null> {
   if (!token) return null;
 
   const db = getDb();
-  const row = db
+  const row = await db
     .prepare(
       `SELECT u.*, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ?`
     )
-    .get(hashToken(token)) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(hashToken(token));
 
   if (!row) return null;
   if (new Date(String(row.expires_at)).getTime() <= Date.now()) {
-    deleteSession(token);
+    await deleteSession(token);
     return null;
   }
-  if (!row.is_active) return null;
+  if (!Number(row.is_active ?? 0)) return null;
 
   return mapUserRow(row);
 }
@@ -124,10 +124,7 @@ export async function requirePlatformOwner(): Promise<
   if (!auth.user.isPlatformOwner) {
     return {
       user: null,
-      error: NextResponse.json(
-        { error: "Akses khusus Platform Owner." },
-        { status: 403 }
-      ),
+      error: NextResponse.json({ error: "Akses khusus Platform Owner." }, { status: 403 }),
     };
   }
   return auth;

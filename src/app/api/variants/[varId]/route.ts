@@ -21,7 +21,7 @@ export async function PATCH(
   const { varId } = await params;
 
   const db = getDb();
-  const v = db
+  const v = await db
     .prepare(
       `SELECT pv.*, p.subproject_id, p.name AS product_name
        FROM product_variants pv
@@ -31,14 +31,14 @@ export async function PATCH(
     .get(varId) as Record<string, unknown> | undefined;
   if (!v) return notFoundResponse("Varian tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(v.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(v.subproject_id));
   if (!ctx || !ctx.access.canManage) return denyResponse();
 
   const body = await req.json();
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Input tidak valid." }, { status: 400 });
 
-  db.prepare(
+  await db.prepare(
     "UPDATE product_variants SET name = ?, sku = ?, cost_adjustment = ?, price_adjustment = ?, stock = ? WHERE id = ?"
   ).run(
     parsed.data.name?.trim() ?? String(v.name),
@@ -49,7 +49,7 @@ export async function PATCH(
     varId
   );
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(v.subproject_id),
     actor: auth.user,
@@ -70,7 +70,7 @@ export async function DELETE(
   const { varId } = await params;
 
   const db = getDb();
-  const v = db
+  const v = await db
     .prepare(
       `SELECT pv.*, p.subproject_id, p.name AS product_name
        FROM product_variants pv
@@ -80,11 +80,11 @@ export async function DELETE(
     .get(varId) as Record<string, unknown> | undefined;
   if (!v) return notFoundResponse("Varian tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(v.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(v.subproject_id));
   if (!ctx || !ctx.access.canManage) return denyResponse();
 
-  db.prepare("DELETE FROM product_variants WHERE id = ?").run(varId);
-  logActivity({
+  await db.prepare("DELETE FROM product_variants WHERE id = ?").run(varId);
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(v.subproject_id),
     actor: auth.user,

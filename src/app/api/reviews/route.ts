@@ -20,7 +20,7 @@ export async function POST(req: Request) {
 
   const db = getDb();
   const id = newId("rev");
-  db.prepare(
+  await db.prepare(
     "INSERT INTO reviews (id, user_id, author_name, rating, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)"
   ).run(id, auth.user.id, auth.user.fullName, parsed.data.rating, parsed.data.comment.trim(), nowIso());
 

@@ -21,10 +21,10 @@ export async function POST(
   const { prodId } = await params;
 
   const db = getDb();
-  const prod = db.prepare("SELECT * FROM products WHERE id = ?").get(prodId) as Record<string, unknown> | undefined;
+  const prod = await db.prepare("SELECT * FROM products WHERE id = ?").get(prodId) as Record<string, unknown> | undefined;
   if (!prod) return notFoundResponse("Produk tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(prod.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(prod.subproject_id));
   if (!ctx || !ctx.access.canManage) return denyResponse();
 
   const body = await req.json();
@@ -33,10 +33,10 @@ export async function POST(
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Data varian tidak valid." }, { status: 400 });
   }
 
-  const maxOrder = db.prepare("SELECT COALESCE(MAX(sort_order), -1) as m FROM product_variants WHERE product_id = ?").get(prodId) as { m: number };
+  const maxOrder = await db.prepare("SELECT COALESCE(MAX(sort_order), -1) as m FROM product_variants WHERE product_id = ?").get(prodId) as { m: number };
   const varId = newId("var");
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO product_variants (id, product_id, name, sku, cost_adjustment, price_adjustment, stock, sort_order)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -50,7 +50,7 @@ export async function POST(
     maxOrder.m + 1
   );
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(prod.subproject_id),
     actor: auth.user,

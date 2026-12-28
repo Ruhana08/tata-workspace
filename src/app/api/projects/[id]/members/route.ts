@@ -18,7 +18,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { id } = await params;
 
-  const access = resolveProjectAccess(auth.user, id);
+  const access = await resolveProjectAccess(auth.user, id);
   if (!access) return notFoundResponse();
   if (!access.canManage) return denyResponse("Hanya Project Owner yang dapat mengundang anggota.");
 
@@ -31,26 +31,26 @@ export async function POST(
   const email = parsed.data.email.trim().toLowerCase();
   const db = getDb();
 
-  const existing = db
+  const existing = await db
     .prepare("SELECT id FROM project_members WHERE project_id = ? AND LOWER(invited_email) = ?")
     .get(id, email);
   if (existing) {
     return NextResponse.json({ error: "Anggota dengan email tersebut sudah ada di project ini." }, { status: 409 });
   }
 
-  const matchedUser = db
+  const matchedUser = await db
     .prepare("SELECT id, full_name FROM users WHERE LOWER(email) = ?")
     .get(email) as { id: string; full_name: string } | undefined;
 
   const memId = newId("mem");
   const displayName = matchedUser?.full_name || parsed.data.displayName.trim();
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO project_members (id, project_id, user_id, invited_email, display_name, role, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
   ).run(memId, id, matchedUser?.id ?? null, email, displayName, parsed.data.role, nowIso());
 
-  logActivity({
+  await logActivity({
     projectId: id,
     actor: auth.user,
     action: "Config",

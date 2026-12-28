@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "URL tidak valid." }, { status: 400 });
   }
 
-  const ctx = resolveTableAccess(auth.user, parsed.data.tableId);
+  const ctx = await resolveTableAccess(auth.user, parsed.data.tableId);
   if (!ctx) return notFoundResponse("Tabel tujuan tidak ditemukan.");
   if (!ctx.access.canEditData) return denyResponse("Role Viewer tidak dapat mengimpor data.");
 
@@ -119,7 +119,7 @@ export async function POST(req: Request) {
       });
 
     const db = getDb();
-    const tableCols = db
+    const tableCols = await db
       .prepare("SELECT col_key, label, data_type, options_json FROM table_columns WHERE table_id = ? ORDER BY sort_order ASC")
       .all(parsed.data.tableId) as { col_key: string; label: string; data_type: string; options_json: string }[];
 

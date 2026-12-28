@@ -21,7 +21,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat menambah produk.");
 
@@ -35,11 +35,11 @@ export async function POST(
   const resellerPrice = parsed.data.resellerPrice ?? parsed.data.basePrice ?? 0;
 
   const db = getDb();
-  const maxOrder = db.prepare("SELECT COALESCE(MAX(sort_order), -1) as m FROM products WHERE subproject_id = ?").get(subId) as { m: number };
+  const maxOrder = await db.prepare("SELECT COALESCE(MAX(sort_order), -1) as m FROM products WHERE subproject_id = ?").get(subId) as { m: number };
   const prodId = newId("prod");
   const ts = nowIso();
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO products (id, subproject_id, name, description, cost_price, reseller_price, base_price, attributes_json, sort_order, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -56,7 +56,7 @@ export async function POST(
     ts
   );
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: subId,
     actor: auth.user,

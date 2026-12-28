@@ -11,7 +11,7 @@ export async function GET(
   if (auth.error) return auth.error;
   const { id } = await params;
 
-  const access = resolveProjectAccess(auth.user, id);
+  const access = await resolveProjectAccess(auth.user, id);
   if (!access) return notFoundResponse();
   if (!access.canRead) return denyResponse();
 
@@ -20,7 +20,7 @@ export async function GET(
   const action = url.searchParams.get("action") ?? "ALL";
 
   const db = getDb();
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT al.*, s.name AS subproject_name
        FROM activity_logs al

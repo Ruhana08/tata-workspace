@@ -11,10 +11,10 @@ export async function GET(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canRead) return denyResponse();
 
-  const { catalog, aliases } = loadSubprojectCatalog(subId, ctx.access.id);
+  const { catalog, aliases } = await loadSubprojectCatalog(subId, ctx.access.id);
   return NextResponse.json({ catalog, aliases });
 }

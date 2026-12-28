@@ -11,7 +11,7 @@ export async function GET() {
   if (auth.error) return auth.error;
 
   const db = getDb();
-  const users = db
+  const users = await db
     .prepare(
       `SELECT u.id, u.email, u.full_name, u.is_platform_owner, u.is_active, u.created_at,
         (SELECT COUNT(*) FROM projects p WHERE p.owner_id = u.id) AS project_count,
@@ -21,7 +21,7 @@ export async function GET() {
     )
     .all() as Record<string, unknown>[];
 
-  const statsRow = db
+  const statsRow = await db
     .prepare(
       `SELECT
         (SELECT COUNT(*) FROM users) AS total_users,
@@ -33,9 +33,9 @@ export async function GET() {
     )
     .get() as Record<string, unknown>;
 
-  const reviews = db.prepare("SELECT * FROM reviews ORDER BY created_at DESC LIMIT 50").all() as Record<string, unknown>[];
-  const reports = db.prepare("SELECT * FROM support_reports ORDER BY created_at DESC LIMIT 50").all() as Record<string, unknown>[];
-  const settingsRows = db.prepare("SELECT key, value FROM platform_settings").all() as { key: string; value: string }[];
+  const reviews = await db.prepare("SELECT * FROM reviews ORDER BY created_at DESC LIMIT 50").all() as Record<string, unknown>[];
+  const reports = await db.prepare("SELECT * FROM support_reports ORDER BY created_at DESC LIMIT 50").all() as Record<string, unknown>[];
+  const settingsRows = await db.prepare("SELECT key, value FROM platform_settings").all() as { key: string; value: string }[];
 
   const settings: Record<string, string> = {};
   for (const s of settingsRows) settings[s.key] = s.value;

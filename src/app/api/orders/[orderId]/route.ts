@@ -25,10 +25,10 @@ export async function PATCH(
   const { orderId } = await params;
 
   const db = getDb();
-  const row = db.prepare("SELECT * FROM order_items WHERE id = ?").get(orderId) as Record<string, unknown> | undefined;
+  const row = await db.prepare("SELECT * FROM order_items WHERE id = ?").get(orderId) as Record<string, unknown> | undefined;
   if (!row) return notFoundResponse("Pesanan tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(row.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(row.subproject_id));
   if (!ctx || !ctx.access.canEditData) return denyResponse("Role Viewer hanya dapat melihat data.");
 
   const body = await req.json();
@@ -45,13 +45,13 @@ export async function PATCH(
   const nextStatus = parsed.data.statusId !== undefined ? parsed.data.statusId : (row.status_id as string | null);
   const nextNote = parsed.data.note?.trim() ?? String(row.note ?? "");
 
-  db.prepare(
+  await db.prepare(
     `UPDATE order_items
      SET buyer_name = ?, phone = ?, menu_name = ?, variant_name = ?, qty = ?, unit_cost = ?, unit_price = ?, status_id = ?, note = ?, updated_by_id = ?, updated_by_name = ?, updated_at = ?
      WHERE id = ?`
   ).run(nextBuyer, nextPhone, nextMenu, nextVar, nextQty, nextCost, nextPrice, nextStatus, nextNote, auth.user.id, auth.user.fullName, nowIso(), orderId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(row.subproject_id),
     actor: auth.user,
@@ -74,14 +74,14 @@ export async function DELETE(
   const { orderId } = await params;
 
   const db = getDb();
-  const row = db.prepare("SELECT * FROM order_items WHERE id = ?").get(orderId) as Record<string, unknown> | undefined;
+  const row = await db.prepare("SELECT * FROM order_items WHERE id = ?").get(orderId) as Record<string, unknown> | undefined;
   if (!row) return notFoundResponse("Pesanan tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(row.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(row.subproject_id));
   if (!ctx || !ctx.access.canEditData) return denyResponse("Role Viewer hanya dapat melihat data.");
 
-  db.prepare("DELETE FROM order_items WHERE id = ?").run(orderId);
-  logActivity({
+  await db.prepare("DELETE FROM order_items WHERE id = ?").run(orderId);
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(row.subproject_id),
     actor: auth.user,

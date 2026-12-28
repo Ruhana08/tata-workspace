@@ -32,7 +32,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canEditData) return denyResponse("Role Viewer tidak dapat mengimpor data.");
 
@@ -45,8 +45,8 @@ export async function POST(
   const { sourceLabel, mappings, rows, dedupeKey } = parsed.data;
 
   try {
-    const result = dbTransaction((db) => {
-      const existingColsRaw = db
+    const result = await dbTransaction(async (db) => {
+      const existingColsRaw = await db
         .prepare("SELECT * FROM table_columns WHERE table_id = ? ORDER BY sort_order ASC")
         .all(tableId) as Record<string, unknown>[];
 
@@ -86,7 +86,7 @@ export async function POST(
           const colId = newId("col");
           const opts = (m.newOptions ?? []).map((s) => s.trim()).filter(Boolean);
 
-          db.prepare(
+          await db.prepare(
             `INSERT INTO table_columns (id, table_id, col_key, label, data_type, is_required, options_json, is_hidden, is_mobile_primary, sort_order)
              VALUES (?, ?, ?, ?, ?, 0, ?, 0, 0, ?)`
           ).run(colId, tableId, colKey, label, dataType, JSON.stringify(opts), sortCursor++);
@@ -111,7 +111,7 @@ export async function POST(
       // Existing values for duplicate prevention (optional)
       const existingDedupeValues = new Set<string>();
       if (dedupeKey) {
-        const existingRecs = db
+        const existingRecs = await db
           .prepare("SELECT data_json FROM table_records WHERE table_id = ?")
           .all(tableId) as { data_json: string }[];
         for (const r of existingRecs) {
@@ -131,7 +131,8 @@ export async function POST(
       const failedRows: { rowNumber: number; errors: Record<string, string> }[] = [];
       const ts = nowIso();
 
-      rows.forEach((rawRow, idx) => {
+      for (let idx = 0; idx < rows.length; idx++) {
+        const rawRow = rows[idx];
         const mappedObj: Record<string, unknown> = {};
         headerToColKey.forEach((colKey, header) => {
           mappedObj[colKey] = rawRow[header] ?? "";
@@ -143,23 +144,23 @@ export async function POST(
 
         if (!validated.ok) {
           failedRows.push({ rowNumber: idx + 1, errors: validated.errors });
-          return;
+          continue;
         }
 
         if (dedupeKey) {
           const keyVal = String(validated.data[dedupeKey] ?? "").trim().toLowerCase();
           if (keyVal && existingDedupeValues.has(keyVal)) {
             skippedDuplicates++;
-            return;
+            continue;
           }
           if (keyVal) existingDedupeValues.add(keyVal);
         }
 
-        insRec.run(newId("rec"), tableId, JSON.stringify(validated.data), auth.user.id, auth.user.fullName, ts, ts);
+        await insRec.run(newId("rec"), tableId, JSON.stringify(validated.data), auth.user.id, auth.user.fullName, ts, ts);
         inserted++;
-      });
+      }
 
-      logActivity({
+      await logActivity({
         projectId: ctx.access.id,
         subprojectId: ctx.table.subproject_id,
         actor: auth.user,
@@ -167,7 +168,7 @@ export async function POST(
         entityType: "Table",
         entityLabel: `Mengimpor ${inserted} baris dari "${sourceLabel}" ke ${ctx.table.name}`,
         afterData: { sourceLabel, inserted, skippedDuplicates, failedCount: failedRows.length, createdColumnsCount },
-      });
+      }, db);
 
       return { inserted, skippedDuplicates, failedRows, createdColumnsCount };
     });

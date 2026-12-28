@@ -12,14 +12,14 @@ export async function DELETE(
   const { bundleId } = await params;
 
   const db = getDb();
-  const b = db.prepare("SELECT * FROM bundles WHERE id = ?").get(bundleId) as Record<string, unknown> | undefined;
+  const b = await db.prepare("SELECT * FROM bundles WHERE id = ?").get(bundleId) as Record<string, unknown> | undefined;
   if (!b) return notFoundResponse("Bundle tidak ditemukan.");
 
-  const ctx = resolveSubprojectAccess(auth.user, String(b.subproject_id));
+  const ctx = await resolveSubprojectAccess(auth.user, String(b.subproject_id));
   if (!ctx || !ctx.access.canManage) return denyResponse();
 
-  db.prepare("DELETE FROM bundles WHERE id = ?").run(bundleId);
-  logActivity({
+  await db.prepare("DELETE FROM bundles WHERE id = ?").run(bundleId);
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: String(b.subproject_id),
     actor: auth.user,

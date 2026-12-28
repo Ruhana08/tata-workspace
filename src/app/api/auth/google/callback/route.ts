@@ -120,12 +120,12 @@ export async function GET(req: Request) {
       profile.picture && profile.picture.startsWith("https://") ? profile.picture : null;
 
     const db = getDb();
-    let userRow = db
+    let userRow = await db
       .prepare("SELECT * FROM users WHERE LOWER(email) = ?")
       .get(email) as Record<string, unknown> | undefined;
 
     if (!userRow) {
-      const allowAutoRow = db
+      const allowAutoRow = await db
         .prepare("SELECT value FROM platform_settings WHERE key = 'allow_auto_account'")
         .get() as { value: string } | undefined;
       if (allowAutoRow && allowAutoRow.value === "false") {
@@ -136,24 +136,24 @@ export async function GET(req: Request) {
       const ts = nowIso();
       // Unpredictable password hash so Google-only accounts cannot be password-guessed
       const randomPass = crypto.randomBytes(32).toString("hex");
-      db.prepare(
+      await db.prepare(
         `INSERT INTO users (id, email, password_hash, full_name, phone, business_name, avatar_url, is_platform_owner, is_active, created_at, updated_at)
          VALUES (?, ?, ?, ?, '', '', ?, 0, 1, ?, ?)`
       ).run(id, email, hashPassword(randomPass), fullName, picture, ts, ts);
 
       // Link any pending invitations matching this Gmail
-      db.prepare(
+      await db.prepare(
         "UPDATE project_members SET user_id = ? WHERE LOWER(invited_email) = ? AND user_id IS NULL"
       ).run(id, email);
 
-      userRow = db.prepare("SELECT * FROM users WHERE id = ?").get(id) as Record<string, unknown>;
+      userRow = await db.prepare("SELECT * FROM users WHERE id = ?").get(id) as Record<string, unknown>;
     } else {
       if (!userRow.is_active) {
         return redirectWithClear(`${origin}/login?error=account_disabled`);
       }
       // Populate Google photo automatically if user hasn't uploaded a custom photo yet
       if (!userRow.avatar_url && picture) {
-        db.prepare("UPDATE users SET avatar_url = ?, updated_at = ? WHERE id = ?").run(
+        await db.prepare("UPDATE users SET avatar_url = ?, updated_at = ? WHERE id = ?").run(
           picture,
           nowIso(),
           String(userRow.id)
@@ -161,7 +161,7 @@ export async function GET(req: Request) {
       }
     }
 
-    const { token, expiresAt } = createSession(String(userRow.id));
+    const { token, expiresAt } = await createSession(String(userRow.id));
     const dest = userRow.is_platform_owner ? `${origin}/owner` : `${origin}/dashboard`;
     const res = redirectWithClear(dest);
     setSessionCookie(res, token, expiresAt);

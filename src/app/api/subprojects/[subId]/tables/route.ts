@@ -27,7 +27,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { subId } = await params;
 
-  const ctx = resolveSubprojectAccess(auth.user, subId);
+  const ctx = await resolveSubprojectAccess(auth.user, subId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat membuat tabel baru.");
 
@@ -41,8 +41,8 @@ export async function POST(
   const ts = nowIso();
   const usedKeys = new Set<string>();
 
-  dbTransaction((db) => {
-    db.prepare(
+  await dbTransaction(async (db) => {
+    await db.prepare(
       `INSERT INTO custom_tables (id, subproject_id, name, description, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`
     ).run(tblId, subId, parsed.data.name.trim(), parsed.data.description.trim(), ts, ts);
@@ -52,7 +52,8 @@ export async function POST(
        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
     );
 
-    parsed.data.columns.forEach((c, idx) => {
+    for (let idx = 0; idx < parsed.data.columns.length; idx++) {
+      const c = parsed.data.columns[idx];
       let key = slugifyColKey(c.label, `kolom_${idx + 1}`);
       let suffix = 2;
       while (usedKeys.has(key)) {
@@ -60,7 +61,7 @@ export async function POST(
       }
       usedKeys.add(key);
 
-      insCol.run(
+      await insCol.run(
         newId("col"),
         tblId,
         key,
@@ -71,16 +72,16 @@ export async function POST(
         c.isMobilePrimary || idx === 0 ? 1 : 0,
         idx
       );
-    });
+    }
 
-    logActivity({
+    await logActivity({
       projectId: ctx.access.id,
       subprojectId: subId,
       actor: auth.user,
       action: "Create",
       entityType: "Table",
       entityLabel: `Membuat tabel "${parsed.data.name.trim()}" (${parsed.data.columns.length} kolom)`,
-    });
+    }, db);
   });
 
   return NextResponse.json({ id: tblId }, { status: 201 });

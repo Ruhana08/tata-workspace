@@ -10,9 +10,9 @@ function inferBucketFallback(label: string | null): PaymentBucket {
   return "unpaid";
 }
 
-export function loadOrdersAndRekap(subId: string, q = "", statusFilter = "ALL") {
+export async function loadOrdersAndRekap(subId: string, q = "", statusFilter = "ALL") {
   const db = getDb();
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT o.*, s.label AS status_label, s.color AS status_color, s.payment_bucket AS status_payment_bucket
        FROM order_items o
@@ -20,7 +20,7 @@ export function loadOrdersAndRekap(subId: string, q = "", statusFilter = "ALL") 
        WHERE o.subproject_id = ?
        ORDER BY o.created_at DESC`
     )
-    .all(subId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(subId);
 
   const allOrders: OrderItemDTO[] = rows.map((r) => {
     const qty = Number(r.qty ?? 1);
@@ -160,9 +160,9 @@ export function loadOrdersAndRekap(subId: string, q = "", statusFilter = "ALL") 
     totalProfit: filteredOrders.reduce((s, o) => s + o.profit, 0),
   };
 
-  const statusesRaw = db
+  const statusesRaw = await db
     .prepare("SELECT * FROM subproject_statuses WHERE subproject_id = ? ORDER BY sort_order ASC")
-    .all(subId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(subId);
   const statusCounts = statusesRaw.map((st) => ({
     id: String(st.id),
     label: String(st.label),

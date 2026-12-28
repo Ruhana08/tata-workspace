@@ -18,7 +18,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { id: projectId } = await params;
 
-  const access = resolveProjectAccess(auth.user, projectId);
+  const access = await resolveProjectAccess(auth.user, projectId);
   if (!access) return notFoundResponse("Project tidak ditemukan.");
   if (!access.canManage) return denyResponse("Hanya Project Owner yang dapat mengelola subproject.");
 
@@ -31,44 +31,44 @@ export async function POST(
   const { subprojectIds, action, status } = parsed.data;
   let affected = 0;
 
-  dbTransaction((db) => {
+  await dbTransaction(async (db) => {
     if (action === "set_status") {
       if (!status) throw new Error("Status tujuan wajib dipilih.");
       const stmt = db.prepare("UPDATE subprojects SET status = ?, updated_at = ? WHERE id = ? AND project_id = ?");
       const ts = nowIso();
       for (const sid of subprojectIds) {
-        const res = stmt.run(status, ts, sid, projectId);
+        const res = await stmt.run(status, ts, sid, projectId);
         affected += Number(res.changes ?? 0);
       }
-      logActivity({
+      await logActivity({
         projectId,
         actor: auth.user,
         action: "Update",
         entityType: "Subproject",
         entityLabel: `Mengubah status ${affected} subproject → ${status}`,
         afterData: { count: affected, status },
-      });
+      }, db);
     } else if (action === "delete") {
       const getName = db.prepare("SELECT name FROM subprojects WHERE id = ? AND project_id = ?");
       const delStmt = db.prepare("DELETE FROM subprojects WHERE id = ? AND project_id = ?");
       const deletedNames: string[] = [];
       for (const sid of subprojectIds) {
-        const row = getName.get(sid, projectId) as { name: string } | undefined;
+        const row = await getName.get(sid, projectId) as { name: string } | undefined;
         if (!row) continue;
-        const res = delStmt.run(sid, projectId);
+        const res = await delStmt.run(sid, projectId);
         if (Number(res.changes ?? 0) > 0) {
           affected++;
           deletedNames.push(row.name);
         }
       }
-      logActivity({
+      await logActivity({
         projectId,
         actor: auth.user,
         action: "Delete",
         entityType: "Subproject",
         entityLabel: `Menghapus ${affected} subproject sekaligus (${deletedNames.join(", ")})`,
         beforeData: { deletedNames },
-      });
+      }, db);
     }
   });
 

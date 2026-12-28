@@ -22,7 +22,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse("Tabel tidak ditemukan.");
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat menambah kolom.");
 
@@ -37,7 +37,7 @@ export async function POST(
   }
 
   const db = getDb();
-  const existing = db.prepare("SELECT col_key FROM table_columns WHERE table_id = ?").all(tableId) as { col_key: string }[];
+  const existing = await db.prepare("SELECT col_key FROM table_columns WHERE table_id = ?").all(tableId) as { col_key: string }[];
   const used = new Set(existing.map((e) => e.col_key));
   let colKey = slugifyColKey(parsed.data.label, `kolom_${existing.length + 1}`);
   let n = 2;
@@ -45,10 +45,10 @@ export async function POST(
     colKey = `${slugifyColKey(parsed.data.label)}_${n++}`;
   }
 
-  const maxSort = db.prepare("SELECT COALESCE(MAX(sort_order), -1) as m FROM table_columns WHERE table_id = ?").get(tableId) as { m: number };
+  const maxSort = await db.prepare("SELECT COALESCE(MAX(sort_order), -1) as m FROM table_columns WHERE table_id = ?").get(tableId) as { m: number };
   const id = newId("col");
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO table_columns (id, table_id, col_key, label, data_type, is_required, options_json, is_hidden, is_mobile_primary, sort_order)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
@@ -64,7 +64,7 @@ export async function POST(
     maxSort.m + 1
   );
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,

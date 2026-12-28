@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const db = getDb();
   const id = newId("rep");
   const ts = nowIso();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO support_reports (id, user_id, author_name, category, subject, message, status, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, 'Baru', ?, ?)`
   ).run(id, auth.user.id, auth.user.fullName, parsed.data.category, parsed.data.subject.trim(), parsed.data.message.trim(), ts, ts);

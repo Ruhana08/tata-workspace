@@ -27,7 +27,7 @@ export async function POST(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse();
   if (!ctx.access.canEditData) return denyResponse("Role Viewer tidak dapat mengimpor data.");
 
@@ -58,7 +58,7 @@ export async function POST(
     }
 
     const db = getDb();
-    const tableCols = db
+    const tableCols = await db
       .prepare("SELECT col_key, label, data_type, options_json FROM table_columns WHERE table_id = ? ORDER BY sort_order ASC")
       .all(tableId) as { col_key: string; label: string; data_type: string; options_json: string }[];
 

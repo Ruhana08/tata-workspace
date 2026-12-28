@@ -17,7 +17,7 @@ export async function PATCH(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse("Tabel tidak ditemukan.");
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat mengubah nama tabel.");
 
@@ -26,18 +26,18 @@ export async function PATCH(
   if (!parsed.success) return NextResponse.json({ error: "Input tidak valid." }, { status: 400 });
 
   const db = getDb();
-  const cur = db.prepare("SELECT name, description FROM custom_tables WHERE id = ?").get(tableId) as { name: string; description: string };
+  const cur = await db.prepare("SELECT name, description FROM custom_tables WHERE id = ?").get(tableId) as { name: string; description: string };
   const nextName = parsed.data.name?.trim() ?? cur.name;
   const nextDesc = parsed.data.description?.trim() ?? cur.description;
 
-  db.prepare("UPDATE custom_tables SET name = ?, description = ?, updated_at = ? WHERE id = ?").run(
+  await db.prepare("UPDATE custom_tables SET name = ?, description = ?, updated_at = ? WHERE id = ?").run(
     nextName,
     nextDesc,
     nowIso(),
     tableId
   );
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,
@@ -57,14 +57,14 @@ export async function DELETE(
   if (auth.error) return auth.error;
   const { tableId } = await params;
 
-  const ctx = resolveTableAccess(auth.user, tableId);
+  const ctx = await resolveTableAccess(auth.user, tableId);
   if (!ctx) return notFoundResponse("Tabel tidak ditemukan.");
   if (!ctx.access.canManage) return denyResponse("Hanya Project Owner yang dapat menghapus tabel.");
 
   const db = getDb();
-  db.prepare("DELETE FROM custom_tables WHERE id = ?").run(tableId);
+  await db.prepare("DELETE FROM custom_tables WHERE id = ?").run(tableId);
 
-  logActivity({
+  await logActivity({
     projectId: ctx.access.id,
     subprojectId: ctx.table.subproject_id,
     actor: auth.user,

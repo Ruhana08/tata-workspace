@@ -17,7 +17,7 @@ export async function GET() {
   const db = getDb();
   const user = auth.user;
 
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT
         p.id, p.name, p.description, p.owner_id, p.visibility, p.created_at, p.updated_at,
@@ -81,8 +81,8 @@ export async function POST(req: Request) {
   const projectId = newId("proj");
   const ts = nowIso();
 
-  dbTransaction((db) => {
-    db.prepare(
+  await dbTransaction(async (db) => {
+    await db.prepare(
       `INSERT INTO projects (id, name, description, owner_id, visibility, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     ).run(
@@ -95,19 +95,19 @@ export async function POST(req: Request) {
       ts
     );
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO project_members (id, project_id, user_id, invited_email, display_name, role, created_at)
        VALUES (?, ?, ?, ?, ?, 'Owner', ?)`
     ).run(newId("mem"), projectId, auth.user.id, auth.user.email, auth.user.fullName, ts);
 
-    logActivity({
+    await logActivity({
       projectId,
       actor: auth.user,
       action: "Create",
       entityType: "Project",
       entityLabel: `Membuat project "${parsed.data.name.trim()}"`,
       afterData: { name: parsed.data.name.trim(), visibility: parsed.data.visibility },
-    });
+    }, db);
   });
 
   return NextResponse.json({ id: projectId }, { status: 201 });

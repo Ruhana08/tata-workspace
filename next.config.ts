@@ -10,7 +10,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  serverExternalPackages: ["xlsx"],
+  serverExternalPackages: ["xlsx", "pg"],
   async headers() {
     return [
       {
@@ -18,12 +18,6 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
     ];
-  },
-  webpack: (config, { isServer }) => {
-    if (isServer) {
-      config.externals = [...(config.externals || []), "node:sqlite"];
-    }
-    return config;
   },
 };
 
