@@ -15,6 +15,9 @@ import {
   AlertTriangle,
   Package,
   Table2,
+  Upload,
+  Download,
+  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/lib/store";
 import { apiFetch, formatRelativeTime } from "@/lib/format";
@@ -730,28 +733,74 @@ export default function ProjectOverviewPage({ params }: { params: Promise<{ id: 
             </Link>
           </div>
 
-          <div className="space-y-2.5">
-            {recentLogs.length === 0 ? (
-              <p className="text-xs text-ink-muted">Belum ada aktivitas tercatat.</p>
-            ) : (
-              recentLogs.slice(0, 5).map((log) => (
-                <div
-                  key={log.id}
-                  className={`rounded-r-xl border-l-[3px] bg-mint-soft px-3 py-2 text-[12.5px] ${
-                    log.action === "Delete" || log.action === "Export" ? "border-mango" : "border-purple"
-                  }`}
-                >
-                  <p className="text-ink">
-                    <strong>{log.actorName}</strong> · <span className="font-semibold text-purple">{log.action}</span> — {log.entityLabel}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-ink-muted">
-                    {log.subprojectName ? `${log.subprojectName} · ` : ""}
-                    {formatRelativeTime(log.createdAt)}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
+          {recentLogs.length === 0 ? (
+            <p className="py-6 text-center text-xs text-ink-muted">Belum ada aktivitas tercatat.</p>
+          ) : (
+            <ul className="relative space-y-0.5 before:absolute before:top-4 before:bottom-4 before:left-[19px] before:w-px before:bg-slate-200">
+              {recentLogs.slice(0, 5).map((log) => {
+                const isDelete = log.action === "Delete";
+                const isImport = log.action === "Import";
+                const isExport = log.action === "Export";
+                const isCreate = log.action === "Create";
+                const iconWrap = isDelete
+                  ? "bg-red-50 text-red-600"
+                  : isExport
+                  ? "bg-mango-soft text-[#9a5700]"
+                  : isCreate
+                  ? "bg-green-50 text-green-700"
+                  : isImport
+                  ? "bg-purple-soft text-purple"
+                  : "bg-slate-100 text-purple";
+                const Icon = isDelete
+                  ? Trash2
+                  : isImport
+                  ? Upload
+                  : isExport
+                  ? Download
+                  : isCreate
+                  ? Plus
+                  : log.action === "Config"
+                  ? Settings
+                  : RefreshCw;
+                const badgeTone = isDelete
+                  ? "danger"
+                  : isImport || isExport
+                  ? "mango"
+                  : isCreate
+                  ? "success"
+                  : "purple";
+
+                return (
+                  <li
+                    key={log.id}
+                    className="group relative flex items-start gap-3 rounded-xl px-1.5 py-2 transition-colors duration-150 hover:bg-slate-50/90"
+                  >
+                    <span
+                      className={`relative z-10 mt-0.5 flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-full ring-2 ring-white transition-transform duration-150 group-hover:scale-105 ${iconWrap}`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] leading-snug">
+                        <strong className="font-semibold text-ink">{log.actorName}</strong>
+                        <Badge tone={badgeTone} className="px-2 py-0.5 text-[10px]">
+                          {log.action}
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 text-[12.5px] leading-snug text-ink-body">
+                        {log.entityLabel}
+                      </p>
+                      <p className="mt-1 text-[11px] text-ink-muted">
+                        {log.subprojectName ? `${log.subprojectName} · ` : ""}
+                        {formatRelativeTime(log.createdAt)}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Card>
       </div>
 
