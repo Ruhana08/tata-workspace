@@ -179,6 +179,17 @@
   transform: translateY(-1px) scale(0.992);
 }
 
+/* Keep glass login inputs sleek even when Chrome autofills */
+.cdw-glass-input:-webkit-autofill,
+.cdw-glass-input:-webkit-autofill:hover,
+.cdw-glass-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #ffffff;
+  -webkit-box-shadow: 0 0 0 1000px rgba(30, 27, 75, 0.42) inset;
+  box-shadow: 0 0 0 1000px rgba(30, 27, 75, 0.42) inset;
+  transition: background-color 9999s ease-out 0s;
+  caret-color: #ffffff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-modal-in,

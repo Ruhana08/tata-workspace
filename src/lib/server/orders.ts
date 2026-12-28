@@ -12,15 +12,20 @@ function inferBucketFallback(label: string | null): PaymentBucket {
 
 export async function loadOrdersAndRekap(subId: string, q = "", statusFilter = "ALL") {
   const db = getDb();
-  const rows = await db
-    .prepare(
-      `SELECT o.*, s.label AS status_label, s.color AS status_color, s.payment_bucket AS status_payment_bucket
-       FROM order_items o
-       LEFT JOIN subproject_statuses s ON s.id = o.status_id
-       WHERE o.subproject_id = ?
-       ORDER BY o.created_at DESC`
-    )
-    .all<Record<string, unknown>>(subId);
+  const [rows, statusesRaw] = await Promise.all([
+    db
+      .prepare(
+        `SELECT o.*, s.label AS status_label, s.color AS status_color, s.payment_bucket AS status_payment_bucket
+         FROM order_items o
+         LEFT JOIN subproject_statuses s ON s.id = o.status_id
+         WHERE o.subproject_id = ?
+         ORDER BY o.created_at DESC`
+      )
+      .all<Record<string, unknown>>(subId),
+    db
+      .prepare("SELECT * FROM subproject_statuses WHERE subproject_id = ? ORDER BY sort_order ASC")
+      .all<Record<string, unknown>>(subId),
+  ]);
 
   const allOrders: OrderItemDTO[] = rows.map((r) => {
     const qty = Number(r.qty ?? 1);
@@ -160,9 +165,6 @@ export async function loadOrdersAndRekap(subId: string, q = "", statusFilter = "
     totalProfit: filteredOrders.reduce((s, o) => s + o.profit, 0),
   };
 
-  const statusesRaw = await db
-    .prepare("SELECT * FROM subproject_statuses WHERE subproject_id = ? ORDER BY sort_order ASC")
-    .all<Record<string, unknown>>(subId);
   const statusCounts = statusesRaw.map((st) => ({
     id: String(st.id),
     label: String(st.label),

@@ -232,7 +232,7 @@ function LoginFormContent() {
                       setEmail(e.target.value);
                       if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
                     }}
-                    className={`h-[46px] w-full rounded-full border bg-white/12 pr-4 pl-11 text-[13.5px] text-white placeholder:text-white/60 backdrop-blur-md transition-all duration-150 focus:bg-white/18 focus:outline-none ${
+                    className={`cdw-glass-input h-[46px] w-full rounded-full border bg-white/12 pr-4 pl-11 text-[13.5px] text-white placeholder:text-white/60 backdrop-blur-md transition-all duration-150 focus:bg-white/18 focus:outline-none ${
                       fieldErrors.email
                         ? "border-red-300/90 focus:ring-3 focus:ring-red-400/35"
                         : "border-white/30 hover:border-white/50 focus:border-white focus:ring-3 focus:ring-white/20"
@@ -265,7 +265,7 @@ function LoginFormContent() {
                       setPassword(e.target.value);
                       if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
                     }}
-                    className={`h-[46px] w-full rounded-full border bg-white/12 pr-11 pl-11 text-[13.5px] text-white placeholder:text-white/60 backdrop-blur-md transition-all duration-150 focus:bg-white/18 focus:outline-none ${
+                    className={`cdw-glass-input h-[46px] w-full rounded-full border bg-white/12 pr-11 pl-11 text-[13.5px] text-white placeholder:text-white/60 backdrop-blur-md transition-all duration-150 focus:bg-white/18 focus:outline-none ${
                       fieldErrors.password
                         ? "border-red-300/90 focus:ring-3 focus:ring-red-400/35"
                         : "border-white/30 hover:border-white/50 focus:border-white focus:ring-3 focus:ring-white/20"

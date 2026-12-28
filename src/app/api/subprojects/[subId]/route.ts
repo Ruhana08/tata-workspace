@@ -26,20 +26,43 @@ export async function GET(
   if (!ctx.access.canRead) return denyResponse();
 
   const db = getDb();
-  const s = await db.prepare("SELECT * FROM subprojects WHERE id = ?").get(subId) as Record<string, unknown>;
-
-  const products = await db
-    .prepare("SELECT * FROM products WHERE subproject_id = ? ORDER BY sort_order ASC, created_at ASC")
-    .all(subId) as Record<string, unknown>[];
-
-  const variants = await db
-    .prepare(
-      `SELECT v.* FROM product_variants v
-       JOIN products p ON p.id = v.product_id
-       WHERE p.subproject_id = ?
-       ORDER BY v.sort_order ASC`
-    )
-    .all(subId) as Record<string, unknown>[];
+  const [s, products, variants, bundles, tables, columns, statuses] = await Promise.all([
+    db.prepare("SELECT * FROM subprojects WHERE id = ?").get<Record<string, unknown>>(subId),
+    db
+      .prepare("SELECT * FROM products WHERE subproject_id = ? ORDER BY sort_order ASC, created_at ASC")
+      .all<Record<string, unknown>>(subId),
+    db
+      .prepare(
+        `SELECT v.* FROM product_variants v
+         JOIN products p ON p.id = v.product_id
+         WHERE p.subproject_id = ?
+         ORDER BY v.sort_order ASC`
+      )
+      .all<Record<string, unknown>>(subId),
+    db
+      .prepare("SELECT * FROM bundles WHERE subproject_id = ? ORDER BY created_at ASC")
+      .all<Record<string, unknown>>(subId),
+    db
+      .prepare(
+        `SELECT ct.*, (SELECT COUNT(*) FROM table_records tr WHERE tr.table_id = ct.id) AS record_count
+         FROM custom_tables ct
+         WHERE ct.subproject_id = ?
+         ORDER BY ct.created_at ASC`
+      )
+      .all<Record<string, unknown>>(subId),
+    db
+      .prepare(
+        `SELECT tc.* FROM table_columns tc
+         JOIN custom_tables ct ON ct.id = tc.table_id
+         WHERE ct.subproject_id = ?
+         ORDER BY tc.sort_order ASC`
+      )
+      .all<Record<string, unknown>>(subId),
+    db
+      .prepare("SELECT * FROM subproject_statuses WHERE subproject_id = ? ORDER BY sort_order ASC")
+      .all<Record<string, unknown>>(subId),
+  ]);
+  if (!s) return notFoundResponse("Subproject tidak ditemukan.");
 
   const variantsByProduct = new Map<string, Record<string, unknown>[]>();
   for (const v of variants) {
@@ -48,38 +71,12 @@ export async function GET(
     variantsByProduct.get(pid)!.push(v);
   }
 
-  const bundles = await db
-    .prepare("SELECT * FROM bundles WHERE subproject_id = ? ORDER BY created_at ASC")
-    .all(subId) as Record<string, unknown>[];
-
-  const tables = await db
-    .prepare(
-      `SELECT ct.*, (SELECT COUNT(*) FROM table_records tr WHERE tr.table_id = ct.id) AS record_count
-       FROM custom_tables ct
-       WHERE ct.subproject_id = ?
-       ORDER BY ct.created_at ASC`
-    )
-    .all(subId) as Record<string, unknown>[];
-
-  const columns = await db
-    .prepare(
-      `SELECT tc.* FROM table_columns tc
-       JOIN custom_tables ct ON ct.id = tc.table_id
-       WHERE ct.subproject_id = ?
-       ORDER BY tc.sort_order ASC`
-    )
-    .all(subId) as Record<string, unknown>[];
-
   const colsByTable = new Map<string, Record<string, unknown>[]>();
   for (const c of columns) {
     const tid = String(c.table_id);
     if (!colsByTable.has(tid)) colsByTable.set(tid, []);
     colsByTable.get(tid)!.push(c);
   }
-
-  const statuses = await db
-    .prepare("SELECT * FROM subproject_statuses WHERE subproject_id = ? ORDER BY sort_order ASC")
-    .all(subId) as Record<string, unknown>[];
 
   return NextResponse.json({
     project: {

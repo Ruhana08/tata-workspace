@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/store";
 import { ToastProvider } from "@/components/Toast";
+import { TopProgressBar } from "@/components/TopProgressBar";
 
 export const metadata: Metadata = {
-  title: "Collaborative Data Workspace",
+  title: "tata. — Collaborative Data Workspace",
   description:
     "Platform web kolaboratif untuk reseller dan tim mengelola Project, Subproject Open PO, Produk/Bundle, Custom Table, Import/Export XLSX–CSV–Google Sheets, dan Activity Log.",
 };
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="font-sans antialiased">
+        <TopProgressBar />
         <AuthProvider>
           <ToastProvider>{children}</ToastProvider>
         </AuthProvider>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <rect x="4" y="6" width="22" height="19" rx="5" fill="#CFE8DC" />
+  <path d="M15 14C15 11.2386 17.2386 9 20 9H32C34.7614 9 37 11.2386 37 14V25C37 27.7614 34.7614 30 32 30H24L18 35V30H20C17.2386 30 15 27.7614 15 25V14Z" fill="#FFA62B" />
+  <path d="M7 13C7 10.2386 9.23858 8 12 8H28C30.7614 8 33 10.2386 33 13V24C33 26.7614 30.7614 29 28 29H15L9 34V29H12C9.23858 29 7 26.7614 7 24V13Z" fill="#4C2A89" />
+  <circle cx="11.5" cy="12" r="1.2" fill="#FFA62B" />
+  <circle cx="15.2" cy="12" r="1.2" fill="#DEF5EB" />
+  <circle cx="18.9" cy="12" r="1.2" fill="#C4B0EC" />
+  <rect x="10.5" y="15.5" width="6" height="3.2" rx="0.9" fill="#FFFFFF" />
+  <rect x="17.5" y="15.5" width="6" height="3.2" rx="0.9" fill="#E9DFFE" />
+  <rect x="24.5" y="15.5" width="5" height="3.2" rx="0.9" fill="#E9DFFE" />
+  <rect x="10.5" y="19.7" width="6" height="3.2" rx="0.9" fill="#E9DFFE" />
+  <rect x="17.5" y="19.7" width="6" height="3.2" rx="0.9" fill="#FFFFFF" />
+  <rect x="24.5" y="19.7" width="5" height="3.2" rx="0.9" fill="#E9DFFE" />
+  <rect x="10.5" y="23.9" width="6" height="2.4" rx="0.8" fill="#E9DFFE" />
+  <rect x="17.5" y="23.9" width="6" height="2.4" rx="0.8" fill="#E9DFFE" />
+  <rect x="24.5" y="23.9" width="5" height="2.4" rx="0.8" fill="#FFA62B" />
+</svg>

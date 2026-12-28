@@ -19,11 +19,14 @@ const itemSchema = z.object({
   unitPrice: z.number().min(0),
   note: z.string().optional().default(""),
   saveAlias: z.boolean().optional().default(true),
+  matchedOrderId: z.string().nullable().optional(),
 });
 
 const commitSchema = z.object({
   sourceLabel: z.string().min(1),
   statusId: z.string().nullable().optional(),
+  importMode: z.enum(["insert", "upsert"]).optional().default("insert"),
+  updateMenuOnMatch: z.boolean().optional().default(false),
   items: z.array(itemSchema).min(1, "Pilih minimal 1 pesanan untuk disimpan."),
 });
 
@@ -45,20 +48,48 @@ export async function POST(
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Data impor tidak valid." }, { status: 400 });
   }
 
-  const { sourceLabel, statusId, items } = parsed.data;
+  const { sourceLabel, statusId, importMode, updateMenuOnMatch, items } = parsed.data;
 
   const summary = await dbTransaction(async (db) => {
     let targetStatus = statusId ?? null;
     if (!targetStatus) {
       const def = await db
         .prepare("SELECT id FROM subproject_statuses WHERE subproject_id = ? AND is_default = 1 LIMIT 1")
-        .get(subId) as { id: string } | undefined;
+        .get<{ id: string }>(subId);
       targetStatus = def?.id ?? null;
     }
 
     const insOrder = db.prepare(
       `INSERT INTO order_items (id, subproject_id, buyer_name, phone, menu_type, menu_id, menu_name, variant_id, variant_name, qty, unit_cost, unit_price, status_id, note, updated_by_id, updated_by_name, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    const updStatusOnly = db.prepare(
+      `UPDATE order_items
+       SET status_id = ?,
+           phone = CASE WHEN ? <> '' THEN ? ELSE phone END,
+           note = CASE WHEN ? <> '' THEN ? ELSE note END,
+           updated_by_id = ?,
+           updated_by_name = ?,
+           updated_at = ?
+       WHERE id = ? AND subproject_id = ?`
+    );
+    const updFull = db.prepare(
+      `UPDATE order_items
+       SET status_id = ?,
+           phone = CASE WHEN ? <> '' THEN ? ELSE phone END,
+           note = CASE WHEN ? <> '' THEN ? ELSE note END,
+           menu_type = ?,
+           menu_id = ?,
+           menu_name = ?,
+           variant_id = ?,
+           variant_name = ?,
+           qty = ?,
+           unit_cost = ?,
+           unit_price = ?,
+           updated_by_id = ?,
+           updated_by_name = ?,
+           updated_at = ?
+       WHERE id = ? AND subproject_id = ?`
     );
     const insAlias = db.prepare(
       `INSERT INTO menu_aliases (id, project_id, alias_text, menu_type, menu_id, menu_name, variant_id, variant_name, created_at)
@@ -70,10 +101,54 @@ export async function POST(
 
     const ts = nowIso();
     let inserted = 0;
+    let updated = 0;
     let aliasesSaved = 0;
     let totalProfit = 0;
 
     for (const it of items) {
+      // Anti-duplicate UPDATE path when importMode === "upsert" and linked to an existing order
+      if (importMode === "upsert" && it.matchedOrderId) {
+        const phoneClean = it.phone.trim();
+        const noteClean = it.note.trim();
+        const res = updateMenuOnMatch
+          ? await updFull.run(
+              targetStatus,
+              phoneClean,
+              phoneClean,
+              noteClean,
+              noteClean,
+              it.menuType,
+              it.menuId ?? null,
+              it.menuName.trim(),
+              it.variantId ?? null,
+              it.variantName?.trim() || null,
+              it.qty,
+              it.unitCost,
+              it.unitPrice,
+              auth.user.id,
+              auth.user.fullName,
+              ts,
+              it.matchedOrderId,
+              subId
+            )
+          : await updStatusOnly.run(
+              targetStatus,
+              phoneClean,
+              phoneClean,
+              noteClean,
+              noteClean,
+              auth.user.id,
+              auth.user.fullName,
+              ts,
+              it.matchedOrderId,
+              subId
+            );
+        if (res.changes > 0) {
+          updated++;
+          continue;
+        }
+      }
+
       await insOrder.run(
         newId("ord"),
         subId,
@@ -97,9 +172,8 @@ export async function POST(
       inserted++;
       totalProfit += (it.unitPrice - it.unitCost) * it.qty;
 
-      // Remember alias automatically when matched from free text to a real catalog item
+      // Remember alias automatically only when matched from free text (not bulk/fixed override)
       if (it.saveAlias && it.rawText && (it.menuType === "product" || it.menuType === "bundle") && it.menuId) {
-        // Strip leading/trailing qty before storing alias
         const cleanAlias = normalizeText(
           it.rawText.replace(/^\d+\s*(?:x|×|pcs|box)?\s+/i, "").replace(/\s+(?:x|×)?\s*\d+\s*(?:pcs|box)?$/i, "")
         );
@@ -121,17 +195,24 @@ export async function POST(
       }
     }
 
-    await logActivity({
-      projectId: ctx.access.id,
-      subprojectId: subId,
-      actor: auth.user,
-      action: "Import",
-      entityType: "Order",
-      entityLabel: `Mengimpor ${inserted} pesanan dari "${sourceLabel}" (estimasi untung Rp ${totalProfit.toLocaleString("id-ID")})`,
-      afterData: { sourceLabel, inserted, aliasesSaved, totalProfit },
-    }, db);
+    const labelParts: string[] = [];
+    if (updated > 0) labelParts.push(`memperbarui ${updated} pesanan lama (anti-duplikat)`);
+    if (inserted > 0) labelParts.push(`menambah ${inserted} pesanan baru`);
 
-    return { inserted, aliasesSaved, totalProfit };
+    await logActivity(
+      {
+        projectId: ctx.access.id,
+        subprojectId: subId,
+        actor: auth.user,
+        action: updated > 0 && inserted === 0 ? "Update" : "Import",
+        entityType: "Order",
+        entityLabel: `Impor "${sourceLabel}": ${labelParts.join(" & ") || "0 perubahan"}`,
+        afterData: { sourceLabel, importMode, inserted, updated, aliasesSaved, totalProfit },
+      },
+      db
+    );
+
+    return { inserted, updated, aliasesSaved, totalProfit };
   });
 
   return NextResponse.json(summary, { status: 201 });

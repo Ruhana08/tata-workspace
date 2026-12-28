@@ -28,42 +28,42 @@ export async function GET(
   if (!access.canRead) return denyResponse();
 
   const db = getDb();
-  const projectRow = await db
-    .prepare(
-      `SELECT p.*, u.full_name AS owner_name, u.email AS owner_email
-       FROM projects p
-       JOIN users u ON u.id = p.owner_id
-       WHERE p.id = ?`
-    )
-    .get(id) as Record<string, unknown>;
-
-  const subprojects = await db
-    .prepare(
-      `SELECT s.*,
-        (SELECT COUNT(*) FROM products pr WHERE pr.subproject_id = s.id) AS product_count,
-        (SELECT COUNT(*) FROM bundles b WHERE b.subproject_id = s.id) AS bundle_count,
-        (SELECT COUNT(*) FROM custom_tables ct WHERE ct.subproject_id = s.id) AS table_count,
-        (SELECT COUNT(*) FROM table_records tr JOIN custom_tables ct2 ON ct2.id = tr.table_id WHERE ct2.subproject_id = s.id) AS record_count
-       FROM subprojects s
-       WHERE s.project_id = ?
-       ORDER BY s.created_at DESC`
-    )
-    .all(id) as Record<string, unknown>[];
-
-  const members = await db
-    .prepare("SELECT * FROM project_members WHERE project_id = ? ORDER BY CASE role WHEN 'Owner' THEN 1 WHEN 'Editor' THEN 2 ELSE 3 END, created_at ASC")
-    .all(id) as Record<string, unknown>[];
-
-  const recentLogs = await db
-    .prepare(
-      `SELECT al.*, s.name AS subproject_name
-       FROM activity_logs al
-       LEFT JOIN subprojects s ON s.id = al.subproject_id
-       WHERE al.project_id = ?
-       ORDER BY al.created_at DESC
-       LIMIT 10`
-    )
-    .all(id) as Record<string, unknown>[];
+  const [projectRow, subprojects, members, recentLogs] = await Promise.all([
+    db
+      .prepare(
+        `SELECT p.*, u.full_name AS owner_name, u.email AS owner_email
+         FROM projects p
+         JOIN users u ON u.id = p.owner_id
+         WHERE p.id = ?`
+      )
+      .get<Record<string, unknown>>(id),
+    db
+      .prepare(
+        `SELECT s.*,
+          (SELECT COUNT(*) FROM products pr WHERE pr.subproject_id = s.id) AS product_count,
+          (SELECT COUNT(*) FROM bundles b WHERE b.subproject_id = s.id) AS bundle_count,
+          (SELECT COUNT(*) FROM custom_tables ct WHERE ct.subproject_id = s.id) AS table_count,
+          (SELECT COUNT(*) FROM table_records tr JOIN custom_tables ct2 ON ct2.id = tr.table_id WHERE ct2.subproject_id = s.id) AS record_count
+         FROM subprojects s
+         WHERE s.project_id = ?
+         ORDER BY s.created_at DESC`
+      )
+      .all<Record<string, unknown>>(id),
+    db
+      .prepare("SELECT * FROM project_members WHERE project_id = ? ORDER BY CASE role WHEN 'Owner' THEN 1 WHEN 'Editor' THEN 2 ELSE 3 END, created_at ASC")
+      .all<Record<string, unknown>>(id),
+    db
+      .prepare(
+        `SELECT al.*, s.name AS subproject_name
+         FROM activity_logs al
+         LEFT JOIN subprojects s ON s.id = al.subproject_id
+         WHERE al.project_id = ?
+         ORDER BY al.created_at DESC
+         LIMIT 10`
+      )
+      .all<Record<string, unknown>>(id),
+  ]);
+  if (!projectRow) return notFoundResponse("Project tidak ditemukan.");
 
   return NextResponse.json({
     project: {
