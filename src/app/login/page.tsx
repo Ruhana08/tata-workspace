@@ -9,7 +9,6 @@ import {
   EyeOff,
   ArrowRight,
   AlertCircle,
-  ChevronDown,
   Layers,
   RefreshCw,
   ShieldCheck,
@@ -17,13 +16,9 @@ import {
 import { useAuth } from "@/lib/store";
 import { TataLogo } from "@/components/AppShell";
 
-const SHOW_DEMO =
-  process.env.NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS === "true" ||
-  process.env.NODE_ENV !== "production";
-
 const OAUTH_ERRORS: Record<string, string> = {
   google_not_configured:
-    "Login Google belum dikonfigurasi di server. Isi GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET di .env.local dulu ya.",
+    "Login Google belum dikonfigurasi di server. Isi GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET di environment variables dulu ya.",
   google_denied: "Login dengan Google dibatalkan.",
   google_unverified: "Email Google kamu belum terverifikasi.",
   google_failed: "Gagal masuk lewat Google. Coba lagi ya.",
@@ -37,10 +32,9 @@ function LoginFormContent() {
   const { login } = useAuth();
 
   const [mode, setMode] = useState<"user" | "owner">("user");
-  const [email, setEmail] = useState(SHOW_DEMO ? "rina.po@gmail.com" : "");
-  const [password, setPassword] = useState(SHOW_DEMO ? "Rina1234!" : "");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [showDemo, setShowDemo] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
@@ -56,13 +50,8 @@ function LoginFormContent() {
     setMode(next);
     setError(null);
     setFieldErrors({});
-    if (next === "owner") {
-      setEmail(SHOW_DEMO ? "owner@cdw.local" : "");
-      setPassword("");
-    } else {
-      setEmail(SHOW_DEMO ? "rina.po@gmail.com" : "");
-      setPassword("");
-    }
+    setEmail("");
+    setPassword("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -344,51 +333,11 @@ function LoginFormContent() {
               </div>
             )}
 
-            {/* Subtle divider + collapsible local test account reference (hidden in production) */}
             <div className="mt-5 border-t border-white/20 pt-4 text-center">
-              {SHOW_DEMO && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowDemo((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-[12px] font-medium text-white/80 transition hover:text-white"
-                  >
-                    <span>Lihat akun uji lokal</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-200 ${showDemo ? "rotate-180" : ""}`}
-                    />
-                  </button>
-
-                  {showDemo && (
-                    <div className="animate-fade-up mt-3 rounded-2xl border border-white/20 bg-black/25 p-3 text-left text-[11.5px] leading-relaxed text-white/85">
-                      {mode === "owner" ? (
-                        <p>
-                          Admin: <code className="font-mono text-mango">owner@cdw.local</code> /{" "}
-                          <code className="font-mono text-white">Admin1234!</code>
-                        </p>
-                      ) : (
-                        <ul className="space-y-1">
-                          <li>
-                            Owner: <code className="font-mono text-mango">rina.po@gmail.com</code> /{" "}
-                            <code className="font-mono text-white">Rina1234!</code>
-                          </li>
-                          <li>
-                            Editor: <code className="font-mono text-mango">sari.tim@gmail.com</code> /{" "}
-                            <code className="font-mono text-white">Sari1234!</code>
-                          </li>
-                          <li>
-                            Viewer: <code className="font-mono text-mango">dimas.bendahara@gmail.com</code> /{" "}
-                            <code className="font-mono text-white">Dimas1234!</code>
-                          </li>
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-
-              <p className={`${SHOW_DEMO ? "mt-3" : ""} text-[11px] text-white/65`}>
-                Akun baru otomatis aktif saat login pertama.
+              <p className="text-[11px] text-white/65">
+                {mode === "owner"
+                  ? "Akses khusus administrator platform."
+                  : "Akun baru otomatis aktif saat login pertama."}
               </p>
             </div>
           </div>
