@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useCallback, useEffect, useState } from "react";
+import React, { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -106,6 +106,7 @@ export default function ProjectOverviewPage({ params }: { params: Promise<{ id: 
   const [editSubErrors, setEditSubErrors] = useState<{ name?: string; endDate?: string }>({});
   const [projErrors, setProjErrors] = useState<{ name?: string }>({});
   const [invErrors, setInvErrors] = useState<{ name?: string; email?: string }>({});
+  const tipShownRef = useRef(false);
 
   const load = useCallback(async () => {
     setFetching(true);
@@ -116,6 +117,10 @@ export default function ProjectOverviewPage({ params }: { params: Promise<{ id: 
       setProjName(res.project.name);
       setProjDesc(res.project.description);
       setProjVis(res.project.visibility);
+      if (!tipShownRef.current && res.project.canManage && res.subprojects.length === 0) {
+        tipShownRef.current = true;
+        showToast("Belum ada batch — ketuk tombol + untuk menambah subproject.", "info");
+      }
     } catch (err) {
       const e = err as Error & { status?: number };
       if (e.status === 401) {
@@ -130,7 +135,7 @@ export default function ProjectOverviewPage({ params }: { params: Promise<{ id: 
     } finally {
       setFetching(false);
     }
-  }, [id, router]);
+  }, [id, router, showToast]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -424,44 +429,58 @@ export default function ProjectOverviewPage({ params }: { params: Promise<{ id: 
   return (
     <AppShell
       title={project.name}
-      subtitle={`Pemilik: ${project.ownerName} · Role Anda: ${project.role} · Visibilitas: ${project.visibility}`}
       mode="project"
       projectId={project.id}
       backHref="/dashboard"
       hideBottomNav
-      badge={
-        <Badge tone={project.visibility === "Private" ? "purple" : project.visibility === "Restricted" ? "mango" : "mint"}>
-          {project.visibility}
-        </Badge>
+      meta={
+        <>
+          <Badge tone={project.visibility === "Private" ? "purple" : project.visibility === "Restricted" ? "mango" : "mint"}>
+            {project.visibility}
+          </Badge>
+          <Badge tone={project.role === "Owner" ? "purple" : project.role === "Editor" ? "success" : "neutral"}>
+            Role: {project.role}
+          </Badge>
+          <span className="inline-flex items-center rounded-full border border-mint-border bg-white/80 px-2.5 py-1 text-[11.5px] font-medium text-ink-secondary">
+            Pemilik: <strong className="ml-1 text-ink">{project.ownerName}</strong>
+          </span>
+        </>
       }
       headerActions={
         project.canManage && (
           <>
-            <Button variant="outline" size="sm" onClick={() => setEditProjOpen(true)} className="hidden sm:inline-flex">
-              <Settings className="h-3.5 w-3.5" />
-              Pengaturan
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditProjOpen(true)}
+              aria-label="Pengaturan Project"
+              title="Pengaturan Project"
+              className="px-2.5 md:px-3"
+            >
+              <Settings className="h-4 w-4 md:h-3.5 md:w-3.5" />
+              <span className="hidden md:inline">Pengaturan</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setAddSubOpen(true)}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setAddSubOpen(true)}
+              aria-label="Tambah Subproject"
+              title="Tambah Subproject"
+              className="px-2.5 md:px-3"
+            >
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Tambah Subproject</span>
-              <span className="sm:hidden">Subproject</span>
+              <span className="hidden md:inline">Tambah Subproject</span>
             </Button>
           </>
         )
       }
     >
-      {/* Project Description Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mint-border bg-white px-5 py-4">
-        <p className="max-w-3xl text-sm text-ink-body">
-          {project.description || "Tambahkan subproject untuk memisahkan setiap batch atau kegiatan Open PO."}
-        </p>
-        {project.canManage && (
-          <Button variant="outline" size="sm" onClick={() => setEditProjOpen(true)} className="sm:hidden">
-            <Settings className="h-3.5 w-3.5" />
-            Pengaturan Project
-          </Button>
-        )}
-      </div>
+      {/* Project Description Strip — only shown if owner actually added a description */}
+      {project.description && (
+        <div className="rounded-2xl border border-mint-border bg-white px-4 py-3 text-[13px] leading-relaxed text-ink-body shadow-2xs">
+          {project.description}
+        </div>
+      )}
 
       {/* Subprojects Section (Core Hierarchy!) */}
       <section className="space-y-3.5">
@@ -471,24 +490,18 @@ export default function ProjectOverviewPage({ params }: { params: Promise<{ id: 
             <h2 className="text-base font-bold text-ink">Daftar Subproject / Kegiatan Open PO</h2>
             <Badge tone="purple">{subprojects.length}</Badge>
           </div>
-          {project.canManage && (
+          {project.canManage && subprojects.length > 0 && (
             <div className="flex items-center gap-2">
-              {subprojects.length > 0 && (
-                <Button
-                  variant={selectMode ? "secondary" : "outline"}
-                  size="sm"
-                  onClick={() => {
-                    setSelectMode((v) => !v);
-                    setSelectedSubIds({});
-                  }}
-                >
-                  <CheckSquare className="h-3.5 w-3.5" />
-                  {selectMode ? "Selesai Pilih" : "Pilih"}
-                </Button>
-              )}
-              <Button variant="outlinePurple" size="sm" onClick={() => setAddSubOpen(true)} className="hidden sm:inline-flex">
-                <Plus className="h-3.5 w-3.5" />
-                Tambah Subproject
+              <Button
+                variant={selectMode ? "secondary" : "outline"}
+                size="sm"
+                onClick={() => {
+                  setSelectMode((v) => !v);
+                  setSelectedSubIds({});
+                }}
+              >
+                <CheckSquare className="h-3.5 w-3.5" />
+                {selectMode ? "Selesai Pilih" : "Pilih"}
               </Button>
             </div>
           )}

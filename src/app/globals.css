@@ -113,6 +113,17 @@
   }
 }
 
+@keyframes cdw-toast-in-top {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes cdw-toast-progress {
   from {
     transform: scaleX(1);
@@ -143,7 +154,13 @@
 }
 
 .animate-toast-in {
-  animation: cdw-toast-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: cdw-toast-in-top 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 768px) {
+  .animate-toast-in {
+    animation-name: cdw-toast-in;
+  }
 }
 
 .animate-toast-progress {

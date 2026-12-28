@@ -78,6 +78,7 @@ interface AppShellProps {
   title: string;
   subtitle?: string;
   badge?: React.ReactNode;
+  meta?: React.ReactNode;
   backHref?: string;
   headerActions?: React.ReactNode;
   mode?: "main" | "project" | "owner";
@@ -90,6 +91,7 @@ export function AppShell({
   title,
   subtitle,
   badge,
+  meta,
   backHref,
   headerActions,
   mode = "main",
@@ -403,31 +405,37 @@ export function AppShell({
           ================================================================ */}
       <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-4 px-4 pt-4 pb-10 md:gap-5 md:px-6 md:pt-5">
         {/* Page Title & Action Strip */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
-            {backHref && (
-              <Link
-                href={backHref}
-                aria-label="Kembali"
-                className="mt-0.5 inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl border border-mint-border bg-white text-purple shadow-2xs transition-all duration-150 hover:-translate-x-0.5 hover:border-purple-border hover:bg-purple-soft active:scale-95"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Link>
-            )}
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[19px] font-extrabold leading-tight tracking-tight text-purple md:text-[22px]">
-                  {title}
-                </h1>
-                {badge}
-              </div>
-              {subtitle && (
-                <p className="mt-0.5 text-[12.5px] text-ink-secondary md:text-[13px]">{subtitle}</p>
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              {backHref && (
+                <Link
+                  href={backHref}
+                  aria-label="Kembali"
+                  className="mt-0.5 inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl border border-mint-border bg-white text-purple shadow-2xs transition-all duration-150 hover:-translate-x-0.5 hover:border-purple-border hover:bg-purple-soft active:scale-95"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Link>
               )}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-[19px] font-extrabold leading-tight tracking-tight text-purple md:text-[22px]">
+                    {title}
+                  </h1>
+                  {badge}
+                </div>
+                {subtitle && (
+                  <p className="mt-0.5 text-[12.5px] leading-snug text-ink-secondary md:text-[13px]">{subtitle}</p>
+                )}
+              </div>
             </div>
+
+            {headerActions && (
+              <div className="flex shrink-0 items-center gap-1.5 md:gap-2">{headerActions}</div>
+            )}
           </div>
 
-          {headerActions && <div className="flex shrink-0 flex-wrap items-center gap-2">{headerActions}</div>}
+          {meta && <div className="flex flex-wrap items-center gap-1.5">{meta}</div>}
         </div>
 
         {children}
